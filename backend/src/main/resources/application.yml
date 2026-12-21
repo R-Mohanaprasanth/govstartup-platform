@@ -1,0 +1,30 @@
+app:
+  jwt:
+    secret: ${JWT_SECRET}
+    expiration: 86400000
+
+spring:
+  application:
+    name: innovation-platform
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/innovation_platform}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD}
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+
+  flyway:
+    enabled: true
+
+server:
+  port: 8080
+
+logging:
+  level:
+    org.springframework.security: TRACE
+    org.springframework.web: DEBUG
+    com.project.platform: DEBUG
