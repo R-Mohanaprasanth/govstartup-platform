@@ -1,0 +1,89 @@
+﻿import { NavLink } from 'react-router-dom'
+import {
+  LayoutDashboard,
+  User,
+  FileText,
+  PlusCircle,
+  Package,
+  Cpu,
+  FolderOpen,
+  Users,
+  ShieldCheck,
+} from 'lucide-react'
+import { useAuth } from '../../context/useAuth'
+
+const navigation = {
+  GOVERNMENT: [
+    { label: 'Dashboard', path: '/government/dashboard', icon: LayoutDashboard },
+    { label: 'My Profile', path: '/government/profile', icon: User },
+    { label: 'Problem Statements', path: '/government/problems', icon: FileText },
+    { label: 'Create Problem', path: '/government/problems/new', icon: PlusCircle },
+  ],
+  STARTUP: [
+    { label: 'Dashboard', path: '/startup/dashboard', icon: LayoutDashboard },
+    { label: 'My Profile', path: '/startup/profile', icon: User },
+    { label: 'Products', path: '/startup/products', icon: Package },
+    { label: 'Technologies', path: '/startup/technologies', icon: Cpu },
+    { label: 'Documents', path: '/startup/documents', icon: FolderOpen },
+  ],
+  ADMIN: [
+    { label: 'Dashboard', path: '/admin/dashboard', icon: LayoutDashboard },
+    { label: 'Manage Users', path: '/admin/users', icon: Users },
+    { label: 'Verifications', path: '/admin/verifications', icon: ShieldCheck },
+  ],
+}
+
+function Sidebar() {
+  const { role, user } = useAuth()
+  const links = navigation[role] || []
+
+  return (
+    <aside className="flex min-h-full w-64 flex-col border-r border-gray-200 bg-white">
+      <div className="border-b border-gray-200 px-6 py-5">
+        <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+          Workspace
+        </p>
+        <h2 className="mt-1 text-lg font-bold text-gray-900">
+          {role ? role.charAt(0) + role.slice(1).toLowerCase() : 'Portal'}
+        </h2>
+      </div>
+
+      <div className="border-b border-gray-200 px-6 py-4">
+        <p className="truncate text-sm font-semibold text-gray-800">
+          {user?.fullName || 'User'}
+        </p>
+        <p className="mt-1 text-xs text-gray-500">
+          {user?.email || ''}
+        </p>
+      </div>
+
+      <nav className="flex-1 space-y-1 px-3 py-5">
+        {links.map(({ label, path, icon: Icon }) => (
+          <NavLink
+            key={path}
+            to={path}
+            end={path.endsWith('/dashboard')}
+            className={({ isActive }) =>
+              `flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition-colors ${
+                isActive
+                  ? 'bg-blue-50 text-blue-700'
+                  : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+              }`
+            }
+          >
+            <Icon size={19} />
+            {label}
+          </NavLink>
+        ))}
+      </nav>
+
+      <div className="border-t border-gray-200 px-6 py-4">
+        <p className="text-xs text-gray-400">
+          Government–Startup Innovation Platform
+        </p>
+      </div>
+    </aside>
+  )
+}
+
+export default Sidebar

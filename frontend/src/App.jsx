@@ -1,0 +1,71 @@
+﻿import { Navigate, Route, Routes } from 'react-router-dom'
+import ProtectedRoute from './routes/ProtectedRoute'
+import DashboardLayout from './layouts/DashboardLayout'
+import PublicLayout from './layouts/PublicLayout'
+import PlaceholderPage from './pages/PlaceholderPage'
+import HomePage from './pages/public/HomePage'
+import AboutPage from './pages/public/AboutPage'
+import FeaturesPage from './pages/public/FeaturesPage'
+import LoginPage from './pages/public/LoginPage'
+import RegisterPage from './pages/public/RegisterPage'
+import GovernmentDashboard from './pages/government/GovernmentDashboard'
+import GovernmentProfile from './pages/government/GovernmentProfile'
+import CreateProblemPage from './pages/government/CreateProblemPage'
+import GovernmentProblemsPage from './pages/government/GovernmentProblemsPage'
+import StartupProfile from './pages/startup/StartupProfile'
+import StartupProducts from './pages/startup/StartupProducts'
+import StartupTechnologies from './pages/startup/StartupTechnologies'
+import StartupDocuments from './pages/startup/StartupDocuments'
+import StartupDashboard from './pages/startup/StartupDashboard'
+import AdminDashboard from './pages/admin/AdminDashboard'
+import AdminUsers from './pages/admin/AdminUsers'
+import AdminVerifications from './pages/admin/AdminVerifications'
+
+function App() {
+  return (
+    <Routes>
+      <Route element={<PublicLayout />}>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/about" element={<AboutPage />} />
+        <Route path="/features" element={<FeaturesPage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+      </Route>
+
+      <Route element={<ProtectedRoute allowedRoles={['GOVERNMENT']} />}>
+        <Route element={<DashboardLayout />}>
+          <Route path="/government/dashboard" element={<GovernmentDashboard />} />
+          <Route path="/government/profile" element={<GovernmentProfile />} />
+          <Route path="/government/problems" element={<GovernmentProblemsPage />} />
+          <Route path="/government/problems/new" element={<CreateProblemPage />} />
+        </Route>
+      </Route>
+
+      <Route element={<ProtectedRoute allowedRoles={['STARTUP']} />}>
+        <Route element={<DashboardLayout />}>
+          <Route path="/startup/dashboard" element={<StartupDashboard />} />
+          <Route path="/startup/profile" element={<StartupProfile />} />
+          <Route path="/startup/products" element={<StartupProducts />} />
+          <Route path="/startup/technologies" element={<StartupTechnologies />} />
+          <Route path="/startup/documents" element={<StartupDocuments />} />
+        </Route>
+      </Route>
+
+      <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
+        <Route element={<DashboardLayout />}>
+          <Route path="/admin/dashboard" element={<AdminDashboard />} />
+          <Route path="/admin/users" element={<AdminUsers />} />
+          <Route path="/admin/verifications" element={<AdminVerifications />} />
+        </Route>
+      </Route>
+
+      <Route path="/not-found" element={<PublicLayout />}>
+        <Route index element={<PlaceholderPage title="Page Not Found" />} />
+      </Route>
+
+      <Route path="*" element={<Navigate to="/not-found" replace />} />
+    </Routes>
+  )
+}
+
+export default App

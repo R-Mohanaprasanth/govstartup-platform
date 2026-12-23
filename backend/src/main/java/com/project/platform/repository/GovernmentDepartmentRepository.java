@@ -1,5 +1,6 @@
 package com.project.platform.repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -13,4 +14,8 @@ public interface GovernmentDepartmentRepository
     Optional<GovernmentDepartment> findByUserId(UUID userId);
 
     boolean existsByUserId(UUID userId);
+
+    List<GovernmentDepartment> findByVerificationStatus(String verificationStatus);
+
+    long countByVerificationStatus(String verificationStatus);
 }

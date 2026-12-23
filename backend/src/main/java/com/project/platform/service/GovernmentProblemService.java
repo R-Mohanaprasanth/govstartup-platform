@@ -37,6 +37,10 @@ public class GovernmentProblemService {
         return problemRepository.findByDomainIgnoreCase(domain);
     }
 
+    public long countAll() {
+        return problemRepository.count();
+    }
+
     @Transactional
     public GovernmentProblem save(GovernmentProblem problem) {
         return problemRepository.save(problem);

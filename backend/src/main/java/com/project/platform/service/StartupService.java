@@ -1,5 +1,6 @@
 package com.project.platform.service;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -19,6 +20,10 @@ public class StartupService {
         this.startupRepository = startupRepository;
     }
 
+    public Optional<Startup> findById(UUID id) {
+        return startupRepository.findById(id);
+    }
+
     public Optional<Startup> findByUserId(UUID userId) {
         return startupRepository.findByUserId(userId);
     }
@@ -29,6 +34,18 @@ public class StartupService {
 
     public boolean existsByUserId(UUID userId) {
         return startupRepository.existsByUserId(userId);
+    }
+
+    public List<Startup> findAll() {
+        return startupRepository.findAll();
+    }
+
+    public List<Startup> findByVerificationStatus(String status) {
+        return startupRepository.findByVerificationStatus(status);
+    }
+
+    public long countByVerificationStatus(String status) {
+        return startupRepository.countByVerificationStatus(status);
     }
 
     @Transactional

@@ -55,6 +55,18 @@ public class Startup {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String description;
 
+
+    @Column(name = "verification_status", nullable = false, length = 20)
+    private String verificationStatus = "PENDING";
+
+    @Column(name = "verification_remarks", columnDefinition = "TEXT")
+    private String verificationRemarks;
+
+    @Column(name = "verified_at")
+    private Instant verifiedAt;
+
+    @Column(name = "verified_by")
+    private UUID verifiedBy;
     @Column(name = "created_at", insertable = false, updatable = false)
     private Instant createdAt;
 
@@ -86,6 +98,15 @@ public class Startup {
     public void setWebsite(String website) { this.website = website; }
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
+
+    public String getVerificationStatus() { return verificationStatus; }
+    public void setVerificationStatus(String verificationStatus) { this.verificationStatus = verificationStatus; }
+    public String getVerificationRemarks() { return verificationRemarks; }
+    public void setVerificationRemarks(String verificationRemarks) { this.verificationRemarks = verificationRemarks; }
+    public Instant getVerifiedAt() { return verifiedAt; }
+    public void setVerifiedAt(Instant verifiedAt) { this.verifiedAt = verifiedAt; }
+    public UUID getVerifiedBy() { return verifiedBy; }
+    public void setVerifiedBy(UUID verifiedBy) { this.verifiedBy = verifiedBy; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

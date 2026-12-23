@@ -1,5 +1,6 @@
 package com.project.platform.repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -16,4 +17,8 @@ public interface StartupRepository extends JpaRepository<Startup, UUID> {
     Optional<Startup> findByRegistrationNumber(String registrationNumber);
 
     Optional<Startup> findByDpiitNumber(String dpiitNumber);
+
+    List<Startup> findByVerificationStatus(String verificationStatus);
+
+    long countByVerificationStatus(String verificationStatus);
 }
