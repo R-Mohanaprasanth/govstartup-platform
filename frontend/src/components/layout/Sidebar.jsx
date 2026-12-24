@@ -1,4 +1,4 @@
-﻿import { NavLink } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
 import {
   LayoutDashboard,
   User,
@@ -16,6 +16,7 @@ const navigation = {
   GOVERNMENT: [
     { label: 'Dashboard', path: '/government/dashboard', icon: LayoutDashboard },
     { label: 'My Profile', path: '/government/profile', icon: User },
+    { label: 'Documents', path: '/government/documents', icon: FolderOpen },
     { label: 'Problem Statements', path: '/government/problems', icon: FileText },
     { label: 'Create Problem', path: '/government/problems/new', icon: PlusCircle },
   ],
@@ -30,6 +31,7 @@ const navigation = {
     { label: 'Dashboard', path: '/admin/dashboard', icon: LayoutDashboard },
     { label: 'Manage Users', path: '/admin/users', icon: Users },
     { label: 'Verifications', path: '/admin/verifications', icon: ShieldCheck },
+    { label: 'Document Review', path: '/admin/documents', icon: FileText },
   ],
 }
 

@@ -1,4 +1,4 @@
-﻿import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import ProtectedRoute from './routes/ProtectedRoute'
 import DashboardLayout from './layouts/DashboardLayout'
 import PublicLayout from './layouts/PublicLayout'
@@ -10,6 +10,7 @@ import LoginPage from './pages/public/LoginPage'
 import RegisterPage from './pages/public/RegisterPage'
 import GovernmentDashboard from './pages/government/GovernmentDashboard'
 import GovernmentProfile from './pages/government/GovernmentProfile'
+import GovernmentDocuments from './pages/government/GovernmentDocuments'
 import CreateProblemPage from './pages/government/CreateProblemPage'
 import GovernmentProblemsPage from './pages/government/GovernmentProblemsPage'
 import StartupProfile from './pages/startup/StartupProfile'
@@ -20,6 +21,7 @@ import StartupDashboard from './pages/startup/StartupDashboard'
 import AdminDashboard from './pages/admin/AdminDashboard'
 import AdminUsers from './pages/admin/AdminUsers'
 import AdminVerifications from './pages/admin/AdminVerifications'
+import AdminDocuments from './pages/admin/AdminDocuments'
 
 function App() {
   return (
@@ -36,6 +38,7 @@ function App() {
         <Route element={<DashboardLayout />}>
           <Route path="/government/dashboard" element={<GovernmentDashboard />} />
           <Route path="/government/profile" element={<GovernmentProfile />} />
+          <Route path="/government/documents" element={<GovernmentDocuments />} />
           <Route path="/government/problems" element={<GovernmentProblemsPage />} />
           <Route path="/government/problems/new" element={<CreateProblemPage />} />
         </Route>
@@ -56,6 +59,7 @@ function App() {
           <Route path="/admin/dashboard" element={<AdminDashboard />} />
           <Route path="/admin/users" element={<AdminUsers />} />
           <Route path="/admin/verifications" element={<AdminVerifications />} />
+          <Route path="/admin/documents" element={<AdminDocuments />} />
         </Route>
       </Route>
 

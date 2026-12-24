@@ -11,9 +11,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
-import com.project.platform.dto.StartupDocumentRequest;
 import com.project.platform.dto.StartupDocumentResponse;
 import com.project.platform.dto.StartupProductRequest;
 import com.project.platform.dto.StartupProductResponse;
@@ -200,33 +201,24 @@ public class StartupController {
         return ResponseEntity.ok(technologies);
     }
 
-    // Add document metadata
+    // Upload a private startup document
     @PostMapping("/documents")
     public ResponseEntity<StartupDocumentResponse> addDocument(
             @AuthenticationPrincipal UserDetails principal,
-            @Valid @RequestBody StartupDocumentRequest request) {
+            @RequestParam("documentType") String documentType,
+            @RequestParam("file") MultipartFile file) {
 
         User user = getCurrentUser(principal);
         Startup startup = getCurrentStartup(user);
 
-        StartupDocument document = new StartupDocument();
-        document.setStartup(startup);
-        document.setDocumentType(request.getDocumentType());
-        document.setFileName(request.getFileName());
-        document.setFileUrl(request.getFileUrl());
-
-        StartupDocument saved = documentService.save(document);
+        StartupDocument saved =
+                documentService.upload(startup, documentType, file);
 
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(new StartupDocumentResponse(
-                        saved.getId(),
-                        saved.getDocumentType(),
-                        saved.getFileName(),
-                        saved.getFileUrl()
-                ));
+                .body(toDocumentResponse(saved));
     }
 
-    // View own document metadata
+    // View own document metadata and verification status
     @GetMapping("/documents")
     public ResponseEntity<List<StartupDocumentResponse>> getDocuments(
             @AuthenticationPrincipal UserDetails principal) {
@@ -237,14 +229,23 @@ public class StartupController {
         List<StartupDocumentResponse> documents =
                 documentService.findByStartupId(startup.getId())
                         .stream()
-                        .map(item -> new StartupDocumentResponse(
-                                item.getId(),
-                                item.getDocumentType(),
-                                item.getFileName(),
-                                item.getFileUrl()
-                        ))
+                        .map(this::toDocumentResponse)
                         .toList();
 
         return ResponseEntity.ok(documents);
+    }
+
+    private StartupDocumentResponse toDocumentResponse(
+            StartupDocument document) {
+
+        return new StartupDocumentResponse(
+                document.getId(),
+                document.getDocumentType(),
+                document.getFileName(),
+                document.getContentType(),
+                document.getFileSize(),
+                document.getVerificationStatus(),
+                document.getVerificationRemarks()
+        );
     }
 }

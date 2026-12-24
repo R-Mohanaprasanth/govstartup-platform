@@ -12,17 +12,22 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.project.platform.dto.GovernmentDepartmentRequest;
 import com.project.platform.dto.GovernmentDepartmentResponse;
 import com.project.platform.dto.GovernmentProblemRequest;
 import com.project.platform.dto.GovernmentProblemResponse;
+import com.project.platform.dto.StartupDocumentResponse;
 import com.project.platform.entity.GovernmentDepartment;
 import com.project.platform.entity.GovernmentProblem;
+import com.project.platform.entity.GovernmentDocument;
 import com.project.platform.entity.User;
 import com.project.platform.mapper.EntityMapper;
 import com.project.platform.service.GovernmentDepartmentService;
 import com.project.platform.service.GovernmentProblemService;
+import com.project.platform.service.GovernmentDocumentService;
 import com.project.platform.service.UserService;
 
 import jakarta.validation.Valid;
@@ -35,17 +40,20 @@ public class GovernmentController {
     private final UserService userService;
     private final GovernmentDepartmentService departmentService;
     private final GovernmentProblemService problemService;
+    private final GovernmentDocumentService documentService;
     private final EntityMapper mapper;
 
     public GovernmentController(
             UserService userService,
             GovernmentDepartmentService departmentService,
             GovernmentProblemService problemService,
+            GovernmentDocumentService documentService,
             EntityMapper mapper) {
 
         this.userService = userService;
         this.departmentService = departmentService;
         this.problemService = problemService;
+        this.documentService = documentService;
         this.mapper = mapper;
     }
 
@@ -145,4 +153,51 @@ public class GovernmentController {
 
         return ResponseEntity.ok(responses);
     }
-}
+
+    // Upload a private government document
+    @PostMapping("/documents")
+    public ResponseEntity<StartupDocumentResponse> uploadDocument(
+            @AuthenticationPrincipal UserDetails principal,
+            @RequestParam("documentType") String documentType,
+            @RequestParam("file") MultipartFile file) {
+
+        User user = getCurrentUser(principal);
+        GovernmentDepartment department = getCurrentDepartment(user);
+
+        GovernmentDocument saved =
+                documentService.upload(department, documentType, file);
+
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(toDocumentResponse(saved));
+    }
+
+    // View documents belonging to the authenticated department
+    @GetMapping("/documents")
+    public ResponseEntity<List<StartupDocumentResponse>> getDocuments(
+            @AuthenticationPrincipal UserDetails principal) {
+
+        User user = getCurrentUser(principal);
+        GovernmentDepartment department = getCurrentDepartment(user);
+
+        List<StartupDocumentResponse> documents =
+                documentService.findByDepartmentId(department.getId())
+                        .stream()
+                        .map(this::toDocumentResponse)
+                        .toList();
+
+        return ResponseEntity.ok(documents);
+    }
+
+    private StartupDocumentResponse toDocumentResponse(
+            GovernmentDocument document) {
+
+        return new StartupDocumentResponse(
+                document.getId(),
+                document.getDocumentType(),
+                document.getFileName(),
+                document.getContentType(),
+                document.getFileSize(),
+                document.getVerificationStatus(),
+                document.getVerificationRemarks()
+        );
+    }}

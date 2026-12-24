@@ -7,13 +7,25 @@ const api = axios.create({
   },
 })
 
-// Attach JWT automatically to protected API requests
+// Attach JWT automatically and support multipart uploads.
 api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('authToken')
 
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
+    }
+
+    // Let the browser/Axios generate the multipart boundary.
+    if (
+      typeof FormData !== 'undefined' &&
+      config.data instanceof FormData
+    ) {
+      if (typeof config.headers.delete === 'function') {
+        config.headers.delete('Content-Type')
+      } else {
+        delete config.headers['Content-Type']
+      }
     }
 
     return config

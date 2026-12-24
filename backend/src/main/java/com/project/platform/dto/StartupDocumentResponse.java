@@ -6,6 +6,9 @@ public record StartupDocumentResponse(
         UUID id,
         String documentType,
         String fileName,
-        String fileUrl
+        String contentType,
+        Long fileSize,
+        String verificationStatus,
+        String verificationRemarks
 ) {
 }

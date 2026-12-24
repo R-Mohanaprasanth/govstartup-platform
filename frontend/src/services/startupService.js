@@ -22,8 +22,8 @@ const startupService = {
   getDocuments: () =>
     api.get('/startup/documents'),
 
-  addDocument: (documentData) =>
-    api.post('/startup/documents', documentData),
+  uploadDocument: (formData) =>
+    api.post('/startup/documents', formData),
 }
 
 export default startupService

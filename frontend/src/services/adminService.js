@@ -1,4 +1,4 @@
-﻿import api from './api'
+import api from './api'
 
 const adminService = {
   // Dashboard statistics
@@ -12,7 +12,7 @@ const adminService = {
   updateUserStatus: (userId, enabled) =>
     api.patch(`/admin/users/${userId}/status`, { enabled }),
 
-  // Verification management
+  // Organization verification
   getAllVerifications: () =>
     api.get('/admin/verifications'),
 
@@ -20,6 +20,27 @@ const adminService = {
     api.patch(`/admin/verifications/${type}/${id}`, {
       status,
       remarks,
+    }),
+
+  // Document verification
+  getAllDocuments: (type, status) =>
+    api.get('/admin/documents', {
+      params: {
+        ...(type && type !== 'ALL' ? { type } : {}),
+        ...(status && status !== 'ALL' ? { status } : {}),
+      },
+    }),
+
+  updateDocument: (type, id, status, remarks) =>
+    api.patch(`/admin/documents/${type}/${id}`, {
+      status,
+      remarks,
+    }),
+
+  getDocumentFile: (type, id, download = false) =>
+    api.get(`/admin/documents/${type}/${id}/file`, {
+      params: download ? { download: true } : {},
+      responseType: 'blob',
     }),
 }
 
