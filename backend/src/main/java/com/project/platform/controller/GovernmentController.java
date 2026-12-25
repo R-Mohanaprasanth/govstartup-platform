@@ -1,6 +1,7 @@
 package com.project.platform.controller;
 
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -8,18 +9,22 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.project.platform.dto.GovernmentDepartmentRequest;
 import com.project.platform.dto.GovernmentDepartmentResponse;
 import com.project.platform.dto.GovernmentProblemRequest;
 import com.project.platform.dto.GovernmentProblemResponse;
+import com.project.platform.dto.ProblemAnalysisResponse;
 import com.project.platform.dto.StartupDocumentResponse;
+import com.project.platform.dto.StartupMatchResponse;
 import com.project.platform.entity.GovernmentDepartment;
 import com.project.platform.entity.GovernmentProblem;
 import com.project.platform.entity.GovernmentDocument;
@@ -28,7 +33,9 @@ import com.project.platform.mapper.EntityMapper;
 import com.project.platform.service.GovernmentDepartmentService;
 import com.project.platform.service.GovernmentProblemService;
 import com.project.platform.service.GovernmentDocumentService;
+import com.project.platform.service.ProblemAnalysisService;
 import com.project.platform.service.UserService;
+import com.project.platform.service.StartupMatchingService;
 
 import jakarta.validation.Valid;
 
@@ -41,6 +48,8 @@ public class GovernmentController {
     private final GovernmentDepartmentService departmentService;
     private final GovernmentProblemService problemService;
     private final GovernmentDocumentService documentService;
+    private final ProblemAnalysisService problemAnalysisService;
+    private final StartupMatchingService startupMatchingService;
     private final EntityMapper mapper;
 
     public GovernmentController(
@@ -48,12 +57,16 @@ public class GovernmentController {
             GovernmentDepartmentService departmentService,
             GovernmentProblemService problemService,
             GovernmentDocumentService documentService,
+            ProblemAnalysisService problemAnalysisService,
+            StartupMatchingService startupMatchingService,
             EntityMapper mapper) {
 
         this.userService = userService;
         this.departmentService = departmentService;
         this.problemService = problemService;
         this.documentService = documentService;
+        this.problemAnalysisService = problemAnalysisService;
+        this.startupMatchingService = startupMatchingService;
         this.mapper = mapper;
     }
 
@@ -154,6 +167,51 @@ public class GovernmentController {
         return ResponseEntity.ok(responses);
     }
 
+    // Analyze a government problem using AI
+    @PostMapping("/problems/{problemId}/analyze")
+    public ResponseEntity<ProblemAnalysisResponse> analyzeProblem(
+            @AuthenticationPrincipal UserDetails principal,
+            @PathVariable UUID problemId) {
+
+        User user = getCurrentUser(principal);
+        GovernmentDepartment department = getCurrentDepartment(user);
+
+        GovernmentProblem problem =
+                problemService.findByIdAndDepartmentId(
+                        problemId, department.getId())
+                        .orElseThrow(() ->
+                                new ResponseStatusException(
+                                        HttpStatus.NOT_FOUND,
+                                        "Government problem not found."));
+
+        ProblemAnalysisResponse analysis =
+                problemAnalysisService.analyzeAndSave(problem);
+
+        return ResponseEntity.ok(analysis);
+    }
+
+    // Find verified startups matching a government problem
+    @GetMapping("/problems/{problemId}/matches")
+    public ResponseEntity<List<StartupMatchResponse>> findStartupMatches(
+            @AuthenticationPrincipal UserDetails principal,
+            @PathVariable UUID problemId) {
+
+        User user = getCurrentUser(principal);
+        GovernmentDepartment department = getCurrentDepartment(user);
+
+        problemService.findByIdAndDepartmentId(
+                problemId, department.getId())
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Government problem not found."));
+
+        List<StartupMatchResponse> matches =
+                startupMatchingService.findMatches(problemId);
+
+        return ResponseEntity.ok(matches);
+    }
+
     // Upload a private government document
     @PostMapping("/documents")
     public ResponseEntity<StartupDocumentResponse> uploadDocument(
@@ -200,4 +258,5 @@ public class GovernmentController {
                 document.getVerificationStatus(),
                 document.getVerificationRemarks()
         );
-    }}
+    }
+}

@@ -13,4 +13,6 @@ public interface StartupTechnologyRepository
     List<StartupTechnology> findByStartupId(UUID startupId);
 
     List<StartupTechnology> findByTechnologyNameIgnoreCase(String technologyName);
+
+    List<StartupTechnology> findByStartup_VerificationStatus(String verificationStatus);
 }

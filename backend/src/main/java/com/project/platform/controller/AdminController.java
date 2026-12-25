@@ -3,6 +3,7 @@ package com.project.platform.controller;
 import java.security.Principal;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -28,6 +29,8 @@ import com.project.platform.dto.AdminUserResponse;
 import com.project.platform.dto.AdminVerificationRequest;
 import com.project.platform.dto.AdminVerificationResponse;
 import com.project.platform.service.AdminService;
+import com.project.platform.semantic.service.SemanticEmbeddingBackfillService;
+import com.project.platform.semantic.dto.SemanticBackfillResponse;
 
 import jakarta.validation.Valid;
 
@@ -37,11 +40,30 @@ import jakarta.validation.Valid;
 public class AdminController {
 
     private final AdminService adminService;
+    private final SemanticEmbeddingBackfillService semanticBackfillService;
 
-    public AdminController(AdminService adminService) {
+    public AdminController(
+            AdminService adminService,
+            SemanticEmbeddingBackfillService semanticBackfillService) {
         this.adminService = adminService;
+        this.semanticBackfillService = semanticBackfillService;
     }
 
+
+    @org.springframework.web.bind.annotation.PostMapping("/semantic/backfill")
+    public ResponseEntity<SemanticBackfillResponse> backfillSemanticEmbeddings() {
+        int processed = semanticBackfillService.backfillAll();
+
+        return ResponseEntity.ok(new SemanticBackfillResponse(
+                processed,
+                "Semantic embeddings backfilled successfully."
+        ));
+    }
+    @GetMapping("/semantic/backfill/status")
+    public ResponseEntity<Map<String, Boolean>> getSemanticBackfillStatus() {
+        return ResponseEntity.ok(
+                Map.of("running", semanticBackfillService.isRunning()));
+    }
     @GetMapping("/dashboard")
     public ResponseEntity<AdminDashboardResponse> getDashboardStats() {
         return ResponseEntity.ok(adminService.getDashboardStats());
@@ -136,9 +158,9 @@ public class AdminController {
             Principal principal) {
 
         AdminVerificationResponse response = adminService.updateVerification(
-                type.toUpperCase(),
+                type.toUpperCase(Locale.ROOT),
                 id,
-                request.getStatus().toUpperCase(),
+                request.getStatus().toUpperCase(Locale.ROOT),
                 request.getRemarks(),
                 principal.getName());
 

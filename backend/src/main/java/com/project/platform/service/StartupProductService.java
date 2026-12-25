@@ -8,15 +8,20 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.project.platform.entity.StartupProduct;
 import com.project.platform.repository.StartupProductRepository;
+import com.project.platform.semantic.service.SemanticEmbeddingService;
 
 @Service
 @Transactional(readOnly = true)
 public class StartupProductService {
 
     private final StartupProductRepository productRepository;
+    private final SemanticEmbeddingService embeddingService;
 
-    public StartupProductService(StartupProductRepository productRepository) {
+    public StartupProductService(
+            StartupProductRepository productRepository,
+            SemanticEmbeddingService embeddingService) {
         this.productRepository = productRepository;
+        this.embeddingService = embeddingService;
     }
 
     public List<StartupProduct> findByStartupId(UUID startupId) {
@@ -29,6 +34,20 @@ public class StartupProductService {
 
     @Transactional
     public StartupProduct save(StartupProduct product) {
-        return productRepository.save(product);
+        StartupProduct saved = productRepository.save(product);
+
+        String sourceText = String.join(" ",
+                saved.getName(),
+                saved.getDescription(),
+                saved.getStage()
+        );
+
+        embeddingService.generateAndSave(
+                "STARTUP_PRODUCT",
+                saved.getId(),
+                sourceText
+        );
+
+        return saved;
     }
 }

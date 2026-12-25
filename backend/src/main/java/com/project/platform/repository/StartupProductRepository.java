@@ -13,4 +13,6 @@ public interface StartupProductRepository
     List<StartupProduct> findByStartupId(UUID startupId);
 
     List<StartupProduct> findByStage(String stage);
+
+    List<StartupProduct> findByStartup_VerificationStatus(String verificationStatus);
 }

@@ -8,7 +8,7 @@ public class AdminVerificationRequest {
 
     @NotBlank(message = "Verification status is required.")
     @Pattern(
-        regexp = "PENDING|VERIFIED|REJECTED",
+        regexp = "(?i)^(PENDING|VERIFIED|REJECTED)$",
         message = "Status must be PENDING, VERIFIED, or REJECTED."
     )
     private String status;

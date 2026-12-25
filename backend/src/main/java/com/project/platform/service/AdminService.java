@@ -308,7 +308,7 @@ public class AdminService {
 
         document = startupDocumentRepository.save(document);
 
-        if ("REJECTED".equals(normalizedStatus) &&
+        if (!"VERIFIED".equals(normalizedStatus) &&
                 List.of(
                         "REGISTRATION_CERTIFICATE",
                         "COMPANY_PAN",
@@ -433,8 +433,6 @@ public class AdminService {
                 .collect(Collectors.toList());
     }
 
-    @Transactional
-
     private void validateRequiredDocuments(String type, UUID profileId) {
 
         List<String> requiredTypes;
@@ -494,6 +492,7 @@ public class AdminService {
             );
         }
     }
+    @Transactional
     public AdminVerificationResponse updateVerification(
             String type,
             UUID profileId,

@@ -27,6 +27,17 @@ spring:
       max-file-size: 5MB
       max-request-size: 6MB
 
+  ai:
+    ollama:
+      base-url: http://localhost:11434
+      chat:
+        options:
+          model: qwen2.5:3b
+          temperature: 0.1
+      embedding:
+        options:
+          model: nomic-embed-text
+
 server:
   port: 8080
 
