@@ -13,11 +13,15 @@ import GovernmentProfile from './pages/government/GovernmentProfile'
 import GovernmentDocuments from './pages/government/GovernmentDocuments'
 import CreateProblemPage from './pages/government/CreateProblemPage'
 import GovernmentProblemsPage from './pages/government/GovernmentProblemsPage'
+import GovernmentMatchingPage from './pages/government/GovernmentMatchingPage'
+import GovernmentProposalsPage from './pages/government/GovernmentProposalsPage'
 import StartupProfile from './pages/startup/StartupProfile'
 import StartupProducts from './pages/startup/StartupProducts'
 import StartupTechnologies from './pages/startup/StartupTechnologies'
 import StartupDocuments from './pages/startup/StartupDocuments'
 import StartupDashboard from './pages/startup/StartupDashboard'
+import StartupOpportunitiesPage from './pages/startup/StartupOpportunitiesPage'
+import StartupProposalsPage from './pages/startup/StartupProposalsPage'
 import AdminDashboard from './pages/admin/AdminDashboard'
 import AdminUsers from './pages/admin/AdminUsers'
 import AdminVerifications from './pages/admin/AdminVerifications'
@@ -41,12 +45,16 @@ function App() {
           <Route path="/government/documents" element={<GovernmentDocuments />} />
           <Route path="/government/problems" element={<GovernmentProblemsPage />} />
           <Route path="/government/problems/new" element={<CreateProblemPage />} />
+          <Route path="/government/matching" element={<GovernmentMatchingPage />} />
+          <Route path="/government/proposals" element={<GovernmentProposalsPage />} />
         </Route>
       </Route>
 
       <Route element={<ProtectedRoute allowedRoles={['STARTUP']} />}>
         <Route element={<DashboardLayout />}>
           <Route path="/startup/dashboard" element={<StartupDashboard />} />
+          <Route path="/startup/opportunities" element={<StartupOpportunitiesPage />} />
+          <Route path="/startup/proposals" element={<StartupProposalsPage />} />
           <Route path="/startup/profile" element={<StartupProfile />} />
           <Route path="/startup/products" element={<StartupProducts />} />
           <Route path="/startup/technologies" element={<StartupTechnologies />} />

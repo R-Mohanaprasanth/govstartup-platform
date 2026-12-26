@@ -23,6 +23,8 @@ import com.project.platform.repository.GovernmentProblemAiAnalysisRepository;
 import com.project.platform.repository.StartupProductRepository;
 import com.project.platform.repository.StartupRepository;
 import com.project.platform.repository.StartupTechnologyRepository;
+import com.project.platform.semantic.dto.SemanticSearchResult;
+import com.project.platform.semantic.service.SemanticEmbeddingService;
 
 @Service
 public class StartupMatchingService {
@@ -32,21 +34,26 @@ public class StartupMatchingService {
     private static final double PRODUCT_WEIGHT = 0.20;
     private static final double SECTOR_WEIGHT = 0.10;
 
+    private static final int SEMANTIC_SEARCH_LIMIT = 100;
+
     private final StartupRepository startupRepository;
     private final StartupTechnologyRepository technologyRepository;
     private final StartupProductRepository productRepository;
     private final GovernmentProblemAiAnalysisRepository analysisRepository;
+    private final SemanticEmbeddingService embeddingService;
 
     public StartupMatchingService(
             StartupRepository startupRepository,
             StartupTechnologyRepository technologyRepository,
             StartupProductRepository productRepository,
-            GovernmentProblemAiAnalysisRepository analysisRepository) {
+            GovernmentProblemAiAnalysisRepository analysisRepository,
+            SemanticEmbeddingService embeddingService) {
 
         this.startupRepository = startupRepository;
         this.technologyRepository = technologyRepository;
         this.productRepository = productRepository;
         this.analysisRepository = analysisRepository;
+        this.embeddingService = embeddingService;
     }
 
     @Transactional(readOnly = true)
@@ -78,6 +85,9 @@ public class StartupMatchingService {
                 allProducts.stream().collect(Collectors.groupingBy(
                         product -> product.getStartup().getId()));
 
+        Map<UUID, Double> semanticScores = calculateSemanticScores(
+                analysis, allTechnologies, allProducts);
+
         List<StartupMatchResponse> results = new ArrayList<>();
 
         for (Startup startup : verifiedStartups) {
@@ -88,8 +98,16 @@ public class StartupMatchingService {
             List<StartupProduct> products =
                     productsByStartup.getOrDefault(startup.getId(), List.of());
 
+            double semanticScore =
+                    semanticScores.getOrDefault(startup.getId(), 0.0);
+
             StartupMatchResponse response = calculateMatch(
-                    startup, technologies, products, analysis);
+                    startup,
+                    technologies,
+                    products,
+                    analysis,
+                    semanticScore
+            );
 
             results.add(response);
         }
@@ -102,11 +120,103 @@ public class StartupMatchingService {
         return results;
     }
 
+    private Map<UUID, Double> calculateSemanticScores(
+            GovernmentProblemAiAnalysis analysis,
+            List<StartupTechnology> technologies,
+            List<StartupProduct> products) {
+
+        String queryText = buildSemanticQuery(analysis);
+
+        if (queryText.isBlank()) {
+            return Map.of();
+        }
+
+        Map<UUID, UUID> ownerByEntityId = new HashMap<>();
+
+        for (StartupProduct product : products) {
+            ownerByEntityId.put(product.getId(), product.getStartup().getId());
+        }
+
+        for (StartupTechnology technology : technologies) {
+            ownerByEntityId.put(technology.getId(), technology.getStartup().getId());
+        }
+
+        try {
+            List<SemanticSearchResult> semanticResults =
+                    embeddingService.searchVerifiedStartups(
+                            queryText,
+                            null,
+                            SEMANTIC_SEARCH_LIMIT
+                    );
+
+            Map<UUID, Double> scoresByStartup = new HashMap<>();
+
+            for (SemanticSearchResult result : semanticResults) {
+
+                UUID startupId = ownerByEntityId.get(result.entityId());
+
+                if (startupId == null) {
+                    continue;
+                }
+
+                double similarity = Math.max(
+                        0.0,
+                        Math.min(100.0, result.similarity() * 100.0)
+                );
+
+                scoresByStartup.merge(
+                        startupId,
+                        similarity,
+                        Math::max
+                );
+            }
+
+            return scoresByStartup;
+
+        } catch (RuntimeException exception) {
+            // Semantic search is additive. Its failure must not disable Phase B matching.
+            return Map.of();
+        }
+    }
+
+    private String buildSemanticQuery(
+            GovernmentProblemAiAnalysis analysis) {
+
+        List<String> parts = new ArrayList<>();
+
+        addIfPresent(parts, analysis.getDomain());
+        addAllIfPresent(parts, analysis.getKeywords());
+        addAllIfPresent(parts, analysis.getRequiredTechnologies());
+        addAllIfPresent(parts, analysis.getExpectedOutcomes());
+        addAllIfPresent(parts, analysis.getTechnicalRequirements());
+
+        return String.join(". ", parts);
+    }
+
+    private void addIfPresent(List<String> parts, String value) {
+        if (value != null && !value.isBlank()) {
+            parts.add(value.trim());
+        }
+    }
+
+    private void addAllIfPresent(
+            List<String> parts,
+            List<String> values) {
+
+        if (values != null) {
+            values.stream()
+                    .filter(value -> value != null && !value.isBlank())
+                    .map(String::trim)
+                    .forEach(parts::add);
+        }
+    }
+
     private StartupMatchResponse calculateMatch(
             Startup startup,
             List<StartupTechnology> technologies,
             List<StartupProduct> products,
-            GovernmentProblemAiAnalysis analysis) {
+            GovernmentProblemAiAnalysis analysis,
+            double semanticScore) {
 
         List<String> requiredTechnologies = safeList(
                 analysis.getRequiredTechnologies());
@@ -165,6 +275,7 @@ public class StartupMatchingService {
         double sectorScore = calculateSectorScore(
                 analysis.getDomain(), startup.getSector());
 
+        // Phase B formula remains unchanged.
         double overallScore = roundScore(
                 technologyScore * TECHNOLOGY_WEIGHT
                 + keywordScore * KEYWORD_WEIGHT
@@ -192,6 +303,11 @@ public class StartupMatchingService {
             reasons.add("Sector alignment with government problem domain.");
         }
 
+        if (semanticScore > 0) {
+            reasons.add("Semantic similarity with government requirements: "
+                    + roundScore(semanticScore) + "%.");
+        }
+
         if (reasons.isEmpty()) {
             reasons.add("No direct matching signals were found in the available startup profile.");
         }
@@ -206,6 +322,7 @@ public class StartupMatchingService {
         response.setKeywordScore(roundScore(keywordScore));
         response.setProductScore(roundScore(productScore));
         response.setSectorScore(roundScore(sectorScore));
+        response.setSemanticScore(roundScore(semanticScore));
         response.setOverallScore(overallScore);
 
         response.setMatchedTechnologies(matchedTechnologies);

@@ -14,6 +14,7 @@ public class StartupMatchResponse {
     private double keywordScore;
     private double productScore;
     private double sectorScore;
+    private double semanticScore;
 
     private List<String> matchedTechnologies;
     private List<String> matchedKeywords;
@@ -44,6 +45,9 @@ public class StartupMatchResponse {
 
     public double getSectorScore() { return sectorScore; }
     public void setSectorScore(double sectorScore) { this.sectorScore = sectorScore; }
+
+    public double getSemanticScore() { return semanticScore; }
+    public void setSemanticScore(double semanticScore) { this.semanticScore = semanticScore; }
 
     public List<String> getMatchedTechnologies() { return matchedTechnologies; }
     public void setMatchedTechnologies(List<String> matchedTechnologies) { this.matchedTechnologies = matchedTechnologies; }

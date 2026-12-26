@@ -19,6 +19,7 @@ function StartupDashboard() {
     products: [],
     technologies: [],
     documents: [],
+    proposals: [],
   })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -29,13 +30,15 @@ function StartupDashboard() {
       startupService.getProducts(),
       startupService.getTechnologies(),
       startupService.getDocuments(),
+      startupService.getProposals(),
     ])
-      .then(([profile, products, technologies, documents]) => {
+      .then(([profile, products, technologies, documents, proposals]) => {
         setData({
           profile: profile.data,
           products: products.data,
           technologies: technologies.data,
           documents: documents.data,
+          proposals: proposals.data || [],
         })
       })
       .catch((err) => {
@@ -164,6 +167,33 @@ function StartupDashboard() {
           )
         })}
       </div>
+
+      <Card className="mb-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-semibold text-gray-900">Proposal Progress</h2>
+            <p className="mt-1 text-sm text-gray-500">
+              Track submissions and Government review decisions.
+            </p>
+          </div>
+          <Link to="/startup/proposals" className="text-sm font-semibold text-blue-600 hover:text-blue-700">
+            View My Proposals <ArrowRight size={15} className="inline" />
+          </Link>
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-4">
+          {[
+            ['Submitted', data.proposals.filter((item) => item.status === 'SUBMITTED').length],
+            ['Under Review', data.proposals.filter((item) => item.status === 'UNDER_REVIEW').length],
+            ['Revision', data.proposals.filter((item) => item.status === 'REVISION_REQUESTED').length],
+            ['Accepted', data.proposals.filter((item) => item.status === 'ACCEPTED').length],
+          ].map(([label, value]) => (
+            <div key={label} className="rounded-lg bg-gray-50 p-3">
+              <p className="text-xs text-gray-500">{label}</p>
+              <p className="mt-1 text-2xl font-bold text-gray-900">{value}</p>
+            </div>
+          ))}
+        </div>
+      </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Recently Added Products">

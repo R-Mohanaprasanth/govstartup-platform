@@ -1,0 +1,44 @@
+package com.project.platform.entity;
+
+import java.time.Instant;
+import java.util.UUID;
+
+import jakarta.persistence.*;
+
+@Entity
+@Table(name = "problem_required_documents")
+public class ProblemRequiredDocument {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "problem_id", nullable = false)
+    private GovernmentProblem problem;
+
+    @Column(name = "document_type", nullable = false, length = 100)
+    private String documentType;
+
+    @Column(columnDefinition = "TEXT")
+    private String description;
+
+    @Column(nullable = false)
+    private Boolean mandatory = true;
+
+    @Column(name = "created_at", insertable = false, updatable = false)
+    private Instant createdAt;
+
+    public ProblemRequiredDocument() {}
+
+    public UUID getId() { return id; }
+    public GovernmentProblem getProblem() { return problem; }
+    public void setProblem(GovernmentProblem problem) { this.problem = problem; }
+    public String getDocumentType() { return documentType; }
+    public void setDocumentType(String documentType) { this.documentType = documentType; }
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
+    public Boolean getMandatory() { return mandatory; }
+    public void setMandatory(Boolean mandatory) { this.mandatory = mandatory; }
+    public Instant getCreatedAt() { return createdAt; }
+}

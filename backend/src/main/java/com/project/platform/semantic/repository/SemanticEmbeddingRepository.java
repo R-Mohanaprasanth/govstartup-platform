@@ -2,6 +2,8 @@
 package com.project.platform.semantic.repository;
 
 import java.util.List;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -253,6 +255,108 @@ public class SemanticEmbeddingRepository {
                 selectedType,
                 vector,
                 limit
+        );
+    }
+
+    // Phase D: Search semantic embeddings only for eligible startup IDs.
+    public List<com.project.platform.semantic.dto.SemanticSearchResult> searchVerifiedStartupSimilarForStartupIds(
+            float[] queryEmbedding,
+            String entityType,
+            int limit,
+            List<UUID> startupIds) {
+
+        if (queryEmbedding == null || queryEmbedding.length != EXPECTED_DIMENSIONS) {
+            throw new IllegalArgumentException(
+                    "Query embedding must contain exactly 768 dimensions"
+            );
+        }
+
+        if (entityType != null &&
+                !List.of("STARTUP_PRODUCT", "STARTUP_TECHNOLOGY").contains(entityType)) {
+            throw new IllegalArgumentException(
+                    "Only startup products and technologies can be searched"
+            );
+        }
+
+        if (limit < 1 || limit > 100) {
+            throw new IllegalArgumentException(
+                    "Search limit must be between 1 and 100"
+            );
+        }
+
+        if (startupIds == null || startupIds.isEmpty() || startupIds.contains(null)) {
+            return List.of();
+        }
+
+        for (float value : queryEmbedding) {
+            if (!Float.isFinite(value)) {
+                throw new IllegalArgumentException(
+                        "Query embedding contains an invalid numeric value"
+                );
+            }
+        }
+
+        List<UUID> ids = startupIds.stream().distinct().toList();
+        String placeholders = String.join(
+                ",",
+                Collections.nCopies(ids.size(), "?")
+        );
+
+        String sql = """
+                SELECT e.entity_id, e.entity_type, e.source_text,
+                       1 - (e.embedding <=> CAST(? AS vector)) AS similarity
+                FROM semantic_embeddings e
+                WHERE (? = 'ALL' OR e.entity_type = ?)
+                  AND (
+                      (
+                          e.entity_type = 'STARTUP_PRODUCT'
+                          AND EXISTS (
+                              SELECT 1
+                              FROM startup_products sp
+                              JOIN startups s ON s.id = sp.startup_id
+                              WHERE sp.id = e.entity_id
+                                AND s.verification_status = 'VERIFIED'
+                                AND s.id IN (%s)
+                          )
+                      )
+                      OR
+                      (
+                          e.entity_type = 'STARTUP_TECHNOLOGY'
+                          AND EXISTS (
+                              SELECT 1
+                              FROM startup_technologies st
+                              JOIN startups s ON s.id = st.startup_id
+                              WHERE st.id = e.entity_id
+                                AND s.verification_status = 'VERIFIED'
+                                AND s.id IN (%s)
+                          )
+                      )
+                  )
+                ORDER BY e.embedding <=> CAST(? AS vector)
+                LIMIT ?
+                """.formatted(placeholders, placeholders);
+
+        String vector = toVectorString(queryEmbedding);
+        String selectedType = entityType == null ? "ALL" : entityType;
+
+        List<Object> parameters = new ArrayList<>();
+        parameters.add(vector);
+        parameters.add(selectedType);
+        parameters.add(selectedType);
+        parameters.addAll(ids);
+        parameters.addAll(ids);
+        parameters.add(vector);
+        parameters.add(limit);
+
+        return jdbcTemplate.query(
+                sql,
+                (rs, rowNum) -> new com.project.platform.semantic.dto.SemanticSearchResult(
+                        rs.getObject("entity_id", UUID.class),
+                        rs.getString("entity_type"),
+                        rs.getString("source_text"),
+                        rs.getDouble("similarity")
+                ),
+                parameters.toArray()
         );
     }
     private void validate(

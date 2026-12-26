@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Building2,
@@ -19,6 +19,7 @@ import StatusBadge from '../../components/common/StatusBadge'
 function GovernmentDashboard() {
   const [department, setDepartment] = useState(null)
   const [problems, setProblems] = useState([])
+  const [proposals, setProposals] = useState([])
   const [loading, setLoading] = useState(true)
   const [profileMissing, setProfileMissing] = useState(false)
   const [error, setError] = useState('')
@@ -45,6 +46,11 @@ function GovernmentDashboard() {
             ? problemsResponse.data
             : []
         )
+
+        const proposalResponse = await governmentService.getProposals()
+
+        if (!isMounted) return
+        setProposals(Array.isArray(proposalResponse.data) ? proposalResponse.data : [])
       } catch (err) {
         if (!isMounted) return
 
@@ -173,6 +179,31 @@ function GovernmentDashboard() {
               </div>
             </Card>
           </div>
+
+          <Card
+            title="Proposal Review Progress"
+            description="Track submissions received from invited startups."
+            className="mb-6"
+            headerAction={
+              <Link to="/government/proposals" className="text-sm font-medium text-blue-600 hover:text-blue-700">
+                Review Proposals
+              </Link>
+            }
+          >
+            <div className="grid gap-3 sm:grid-cols-4">
+              {[
+                ['Submitted', proposals.filter((item) => item.status === 'SUBMITTED').length],
+                ['Under Review', proposals.filter((item) => item.status === 'UNDER_REVIEW').length],
+                ['Revision', proposals.filter((item) => item.status === 'REVISION_REQUESTED').length],
+                ['Accepted', proposals.filter((item) => item.status === 'ACCEPTED').length],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-lg bg-gray-50 p-3">
+                  <p className="text-xs text-gray-500">{label}</p>
+                  <p className="mt-1 text-2xl font-bold text-gray-900">{value}</p>
+                </div>
+              ))}
+            </div>
+          </Card>
 
           <Card
             title="Your Problem Statements"

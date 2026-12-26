@@ -24,6 +24,27 @@ const startupService = {
 
   uploadDocument: (formData) =>
     api.post('/startup/documents', formData),
+
+  getOpportunities: () =>
+    api.get('/startup/opportunities'),
+
+  getInvitations: () =>
+    api.get('/startup/invitations'),
+
+  respondToInvitation: (invitationId, status) =>
+    api.patch(`/startup/invitations/${invitationId}/response`, { status }),
+
+  submitProposal: (proposalData) =>
+    api.post('/startup/proposals', proposalData),
+
+  getProposals: () =>
+    api.get('/startup/proposals'),
+
+  getProposal: (proposalId) =>
+    api.get(`/startup/proposals/${proposalId}`),
+
+  getProposalHistory: (proposalId) =>
+    api.get(`/startup/proposals/${proposalId}/history`),
 }
 
 export default startupService

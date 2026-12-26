@@ -1,5 +1,6 @@
 package com.project.platform.entity;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -56,6 +57,13 @@ public class Startup {
     private String description;
 
 
+    // Phase D: Startup project budget range
+    @Column(name = "project_budget_min", precision = 15, scale = 2)
+    private BigDecimal projectBudgetMin;
+
+    @Column(name = "project_budget_max", precision = 15, scale = 2)
+    private BigDecimal projectBudgetMax;
+
     @Column(name = "verification_status", nullable = false, length = 20)
     private String verificationStatus = "PENDING";
 
@@ -98,6 +106,16 @@ public class Startup {
     public void setWebsite(String website) { this.website = website; }
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
+
+    public BigDecimal getProjectBudgetMin() { return projectBudgetMin; }
+    public void setProjectBudgetMin(BigDecimal projectBudgetMin) {
+        this.projectBudgetMin = projectBudgetMin;
+    }
+
+    public BigDecimal getProjectBudgetMax() { return projectBudgetMax; }
+    public void setProjectBudgetMax(BigDecimal projectBudgetMax) {
+        this.projectBudgetMax = projectBudgetMax;
+    }
 
     public String getVerificationStatus() { return verificationStatus; }
     public void setVerificationStatus(String verificationStatus) { this.verificationStatus = verificationStatus; }

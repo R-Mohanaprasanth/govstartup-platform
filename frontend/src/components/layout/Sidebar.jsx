@@ -9,6 +9,9 @@ import {
   FolderOpen,
   Users,
   ShieldCheck,
+  GitCompareArrows,
+  Handshake,
+  ClipboardCheck,
 } from 'lucide-react'
 import { useAuth } from '../../context/useAuth'
 
@@ -19,9 +22,13 @@ const navigation = {
     { label: 'Documents', path: '/government/documents', icon: FolderOpen },
     { label: 'Problem Statements', path: '/government/problems', icon: FileText },
     { label: 'Create Problem', path: '/government/problems/new', icon: PlusCircle },
+    { label: 'Startup Matching', path: '/government/matching', icon: GitCompareArrows },
+    { label: 'Proposals & Reviews', path: '/government/proposals', icon: ClipboardCheck },
   ],
   STARTUP: [
     { label: 'Dashboard', path: '/startup/dashboard', icon: LayoutDashboard },
+    { label: 'Opportunities & Invitations', path: '/startup/opportunities', icon: Handshake },
+    { label: 'My Proposals', path: '/startup/proposals', icon: ClipboardCheck },
     { label: 'My Profile', path: '/startup/profile', icon: User },
     { label: 'Products', path: '/startup/products', icon: Package },
     { label: 'Technologies', path: '/startup/technologies', icon: Cpu },
@@ -40,7 +47,7 @@ function Sidebar() {
   const links = navigation[role] || []
 
   return (
-    <aside className="flex min-h-full w-64 flex-col border-r border-gray-200 bg-white">
+    <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col self-start overflow-y-auto border-r border-gray-200 bg-white">
       <div className="border-b border-gray-200 px-6 py-5">
         <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">
           Workspace
@@ -81,7 +88,7 @@ function Sidebar() {
 
       <div className="border-t border-gray-200 px-6 py-4">
         <p className="text-xs text-gray-400">
-          Government–Startup Innovation Platform
+          GovernmentÃ¢â‚¬â€œStartup Innovation Platform
         </p>
       </div>
     </aside>
