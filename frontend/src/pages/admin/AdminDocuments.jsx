@@ -14,6 +14,7 @@ import Card from '../../components/common/Card'
 import Button from '../../components/common/Button'
 import Loading from '../../components/common/Loading'
 import ErrorMessage from '../../components/common/ErrorMessage'
+import SuccessMessage from '../../components/common/SuccessMessage'
 import StatusBadge from '../../components/common/StatusBadge'
 import adminService from '../../services/adminService'
 
@@ -28,6 +29,12 @@ function AdminDocuments() {
   const [remarks, setRemarks] = useState({})
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+
+  // A2 disabled: const [aiDocumentKey, ...] state declaration commented out
+  // A2 disabled: const [aiResult, ...] state declaration commented out
+  // A2 disabled: const [aiHistory, ...] state declaration commented out
+  // A2 disabled: const [aiLoading, ...] state declaration commented out
+  // A2 disabled: const [aiError, ...] state declaration commented out
   const [typeFilter, setTypeFilter] = useState('ALL')
   const [statusFilter, setStatusFilter] = useState('PENDING')
 
@@ -70,6 +77,7 @@ function AdminDocuments() {
   }
 
   const handlePreview = async (item) => {
+    if (updatingId !== null || previewId !== null) return
     closePreview()
     setError('')
     setPreviewId(item.id)
@@ -100,6 +108,7 @@ function AdminDocuments() {
   }
 
   const handleDownload = async (item) => {
+    if (updatingId !== null || previewId !== null) return
     setUpdatingId(item.id)
     setError('')
 
@@ -133,6 +142,7 @@ function AdminDocuments() {
   }
 
   const handleDecision = async (item, status) => {
+    if (updatingId !== null || previewId !== null) return
     const action = status === 'VERIFIED' ? 'verify' : 'reject'
     const itemRemarks = remarks[item.id] || ''
 
@@ -180,6 +190,264 @@ function AdminDocuments() {
     }
   }
 
+  /* A2 AI Document Processing disabled:
+  const handleAnalyzeDocument = async (item) => {
+    const key = `${item.type}-${item.id}`
+
+    setAiDocumentKey(key)
+    setAiLoading(true)
+    setAiError('')
+    setAiResult(null)
+    setAiHistory([])
+
+    try {
+      await adminService.analyzeDocument(item.type, item.id)
+
+      const response = await adminService.getDocumentAiAnalysisHistory(
+        item.type,
+        item.id
+      )
+
+      setAiHistory(response.data || [])
+      setAiResult(response.data?.[0] || null)
+    } catch (err) {
+      setAiError(
+        err.response?.data?.message ||
+        'Unable to analyze this document. Please check that it is a readable text-based PDF.'
+      )
+    } finally {
+      setAiLoading(false)
+    }
+  }
+
+  const handleLoadAiHistory = async (item) => {
+    const key = `${item.type}-${item.id}`
+
+    setAiDocumentKey(key)
+    setAiLoading(true)
+    setAiError('')
+    setAiResult(null)
+    setAiHistory([])
+
+    try {
+      const response = await adminService.getDocumentAiAnalysisHistory(
+        item.type,
+        item.id
+      )
+
+      setAiHistory(response.data || [])
+      setAiResult(response.data?.[0] || null)
+
+      if (!response.data?.length) {
+        setAiError('No previous AI analysis is available for this document.')
+      }
+    } catch (err) {
+      setAiError(
+        err.response?.data?.message ||
+        'Unable to load AI analysis history.'
+      )
+    } finally {
+      setAiLoading(false)
+    }
+  }
+
+  const renderAiReport = (record) => {
+    if (!record) return null
+
+    const classification = record.classification || {}
+    const analysis = classification.analysis || {}
+    const completeness = record.completeness || {}
+    const inconsistency = record.inconsistency || {}
+
+    const renderList = (items, emptyMessage = 'None identified.') => (
+      Array.isArray(items) && items.length > 0 ? (
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-gray-700">
+          {items.map((entry, index) => (
+            <li key={index}>{entry}</li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 text-sm text-gray-500">{emptyMessage}</p>
+      )
+    )
+
+    return (
+      <div className="mt-4 space-y-4">
+        <div className="rounded-lg border border-blue-200 bg-blue-50 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="font-semibold text-blue-900">
+              AI Document Assessment
+            </h4>
+            <span className="text-xs text-blue-700">
+              Advisory only · No automatic verification
+            </span>
+          </div>
+
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <div className="rounded-lg bg-white p-3">
+              <p className="text-xs text-gray-500">Completeness</p>
+              <p className="text-2xl font-bold text-gray-900">
+                {completeness.completenessScore ?? '—'}
+                {completeness.completenessScore != null ? '/100' : ''}
+              </p>
+              <p className="text-xs text-gray-600">
+                {completeness.completenessStatus || 'Not available'}
+              </p>
+            </div>
+
+            <div className="rounded-lg bg-white p-3">
+              <p className="text-xs text-gray-500">Consistency</p>
+              <p className="text-2xl font-bold text-gray-900">
+                {inconsistency.consistencyScore ?? '—'}
+                {inconsistency.consistencyScore != null ? '/100' : ''}
+              </p>
+              <p className="text-xs text-gray-600">AI assessment</p>
+            </div>
+
+            <div className="rounded-lg bg-white p-3">
+              <p className="text-xs text-gray-500">Classification confidence</p>
+              <p className="text-2xl font-bold text-gray-900">
+                {analysis.classificationConfidence ?? '—'}
+                {analysis.classificationConfidence != null ? '%' : ''}
+              </p>
+              <p className="text-xs text-gray-600">AI classification</p>
+            </div>
+          </div>
+        </div>
+
+        {classification.documentTypeMismatch && (
+          <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            <strong>Document type mismatch:</strong>{' '}
+            Expected {formatDocumentType(classification.expectedDocumentType)},
+            but AI detected {formatDocumentType(classification.detectedDocumentType)}.
+            Please review manually.
+          </div>
+        )}
+
+        <div className="rounded-lg border border-gray-200 p-4">
+          <h5 className="font-semibold text-gray-900">Classification</h5>
+          <p className="mt-2 text-sm text-gray-700">
+            <strong>Detected type:</strong>{' '}
+            {formatDocumentType(classification.detectedDocumentType)}
+          </p>
+          <p className="mt-2 text-sm text-gray-700">
+            {analysis.documentSummary || 'No summary available.'}
+          </p>
+
+          <h6 className="mt-4 text-sm font-semibold text-gray-800">
+            Extracted information
+          </h6>
+
+          {Object.keys(analysis.extractedInformation || {}).length > 0 ? (
+            <dl className="mt-2 grid gap-2 sm:grid-cols-2">
+              {Object.entries(analysis.extractedInformation).map(
+                ([key, value]) => (
+                  <div key={key} className="rounded bg-gray-50 p-2">
+                    <dt className="text-xs font-medium text-gray-500">
+                      {formatDocumentType(key)}
+                    </dt>
+                    <dd className="break-words text-sm text-gray-800">
+                      {value || 'Not provided'}
+                    </dd>
+                  </div>
+                )
+              )}
+            </dl>
+          ) : (
+            <p className="mt-2 text-sm text-gray-500">
+              No structured information extracted.
+            </p>
+          )}
+        </div>
+
+        <div className="rounded-lg border border-gray-200 p-4">
+          <h5 className="font-semibold text-gray-900">
+            Completeness Assessment
+          </h5>
+          <p className="mt-2 text-sm text-gray-700">
+            {completeness.assessmentSummary || 'No assessment summary.'}
+          </p>
+
+          <h6 className="mt-3 text-sm font-semibold text-gray-800">
+            Missing information
+          </h6>
+          {renderList(completeness.missingInformation)}
+
+          <h6 className="mt-3 text-sm font-semibold text-gray-800">
+            Unverifiable information
+          </h6>
+          {renderList(completeness.unverifiableInformation)}
+        </div>
+
+        <div className="rounded-lg border border-gray-200 p-4">
+          <h5 className="font-semibold text-gray-900">
+            Consistency Assessment
+          </h5>
+          <p className="mt-2 text-sm text-gray-700">
+            {inconsistency.assessmentSummary || 'No assessment summary.'}
+          </p>
+
+          <h6 className="mt-3 text-sm font-semibold text-gray-800">
+            Inconsistencies
+          </h6>
+          {renderList(inconsistency.inconsistencies)}
+
+          <h6 className="mt-3 text-sm font-semibold text-gray-800">
+            Cross-check warnings
+          </h6>
+          {renderList(inconsistency.crossCheckWarnings)}
+        </div>
+
+        <div className="rounded-lg border border-gray-200 p-4">
+          <h5 className="font-semibold text-gray-900">AI Summary</h5>
+          <p className="mt-2 text-sm text-gray-700">
+            Model: {record.modelName || 'Unknown'}
+          </p>
+          <p className="text-sm text-gray-700">
+            PDF pages: {record.pageCount ?? 'Unknown'}
+          </p>
+          <p className="text-sm text-gray-700">
+            Analyzed: {record.createdAt
+              ? new Date(record.createdAt).toLocaleString()
+              : 'Date unavailable'}
+          </p>
+        </div>
+
+        {aiHistory.length > 1 && (
+          <div className="rounded-lg border border-gray-200 p-4">
+            <h5 className="font-semibold text-gray-900">
+              Previous Analysis History ({aiHistory.length})
+            </h5>
+            <div className="mt-3 space-y-2">
+              {aiHistory.slice(1).map((history) => (
+                <div
+                  key={history.id}
+                  className="rounded-lg bg-gray-50 p-3 text-sm"
+                >
+                  <p className="font-medium text-gray-800">
+                    {history.createdAt
+                      ? new Date(history.createdAt).toLocaleString()
+                      : 'Date unavailable'}
+                  </p>
+                  <p className="mt-1 text-gray-600">
+                    Completeness:{' '}
+                    {history.completeness?.completenessScore ?? '—'}/100
+                    {' · '}
+                    Consistency:{' '}
+                    {history.inconsistency?.consistencyScore ?? '—'}/100
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    Model: {history.modelName || 'Unknown'}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    )
+  }
+  */
   const formatDocumentType = (value) =>
     String(value || '')
       .replaceAll('_', ' ')
@@ -197,7 +465,12 @@ function AdminDocuments() {
         title="Document Review"
         description="Review submitted Government and Startup documents. Verify or reject each document individually."
         action={
-          <Button variant="outline" onClick={fetchDocuments}>
+          <Button
+            variant="outline"
+            onClick={fetchDocuments}
+            disabled={loading || updatingId !== null || previewId !== null}
+            loading={loading}
+          >
             <RefreshCw size={16} className="mr-2" />
             Refresh
           </Button>
@@ -205,11 +478,7 @@ function AdminDocuments() {
       />
 
       {error && <ErrorMessage message={error} />}
-      {success && (
-        <div className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800">
-          {success}
-        </div>
-      )}
+      <SuccessMessage message={success} onClose={() => setSuccess('')} />
 
       <Card title="Document Filters">
         <div className="grid gap-4 sm:grid-cols-2">
@@ -327,6 +596,7 @@ function AdminDocuments() {
                     <Download size={15} className="mr-1" />
                     Download
                   </Button>
+                  {/* A2 AI Document Processing disabled */}
                 </div>
 
                 {item.verificationStatus !== 'VERIFIED' && (

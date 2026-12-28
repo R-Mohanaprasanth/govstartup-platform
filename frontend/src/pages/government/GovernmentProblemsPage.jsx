@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus, CalendarDays, Wallet, ClipboardList } from 'lucide-react'
 
@@ -26,6 +26,23 @@ function GovernmentProblemsPage() {
   const [problems, setProblems] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState('ALL')
+
+  const filteredProblems = problems.filter((problem) => {
+    const term = search.trim().toLowerCase()
+
+    const matchesSearch =
+      !term ||
+      [problem.title, problem.description, problem.domain]
+        .some((value) => String(value || '').toLowerCase().includes(term))
+
+    const matchesStatus =
+      statusFilter === 'ALL' ||
+      String(problem.status || '').toUpperCase() === statusFilter
+
+    return matchesSearch && matchesStatus
+  })
 
   useEffect(() => {
     let isMounted = true
@@ -79,6 +96,52 @@ function GovernmentProblemsPage() {
 
       {error && <ErrorMessage message={error} />}
 
+      {!error && problems.length > 0 && (
+        <Card className="mb-5">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <input
+              type="search"
+              aria-label="Search problem statements"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search title, description or domain..."
+              className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+            />
+
+            <select
+              aria-label="Filter problem statements by status"
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500"
+            >
+              <option value="ALL">All statuses</option>
+              <option value="OPEN">Open</option>
+              <option value="CLOSED">Closed</option>
+            </select>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-gray-500">
+            <p>
+              Showing <strong className="text-gray-900">{filteredProblems.length}</strong> of{' '}
+              <strong className="text-gray-900">{problems.length}</strong> problems
+            </p>
+
+            {(search || statusFilter !== 'ALL') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch('')
+                  setStatusFilter('ALL')
+                }}
+                className="font-medium text-blue-600 hover:text-blue-800"
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+        </Card>
+      )}
+
       {!error && problems.length === 0 ? (
         <Card>
           <EmptyState
@@ -96,7 +159,7 @@ function GovernmentProblemsPage() {
         </Card>
       ) : (
         <div className="space-y-4">
-          {problems.map((problem) => (
+          {filteredProblems.map((problem) => (
             <Card key={problem.id}>
               <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                 <div className="min-w-0 flex-1">
@@ -139,6 +202,26 @@ function GovernmentProblemsPage() {
             </Card>
           ))}
         </div>
+      )}
+
+      {!error && problems.length > 0 && filteredProblems.length === 0 && (
+        <Card>
+          <EmptyState
+            title="No matching problem statements"
+            description="Try changing your search term or clearing the selected filters."
+            action={
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setSearch('')
+                  setStatusFilter('ALL')
+                }}
+              >
+                Clear filters
+              </Button>
+            }
+          />
+        </Card>
       )}
 
       <div className="mt-6">

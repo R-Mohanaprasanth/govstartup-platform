@@ -11,6 +11,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -31,6 +32,7 @@ import com.project.platform.entity.GovernmentDocument;
 import com.project.platform.entity.User;
 import com.project.platform.mapper.EntityMapper;
 import com.project.platform.service.GovernmentDepartmentService;
+import com.project.platform.service.AuditLogService;
 import com.project.platform.service.GovernmentProblemService;
 import com.project.platform.service.GovernmentDocumentService;
 import com.project.platform.service.ProblemAnalysisService;
@@ -51,6 +53,7 @@ public class GovernmentController {
     private final ProblemAnalysisService problemAnalysisService;
     private final StartupMatchingService startupMatchingService;
     private final EntityMapper mapper;
+    private final AuditLogService auditLogService;
 
     public GovernmentController(
             UserService userService,
@@ -59,7 +62,8 @@ public class GovernmentController {
             GovernmentDocumentService documentService,
             ProblemAnalysisService problemAnalysisService,
             StartupMatchingService startupMatchingService,
-            EntityMapper mapper) {
+            EntityMapper mapper,
+            AuditLogService auditLogService) {
 
         this.userService = userService;
         this.departmentService = departmentService;
@@ -68,6 +72,7 @@ public class GovernmentController {
         this.problemAnalysisService = problemAnalysisService;
         this.startupMatchingService = startupMatchingService;
         this.mapper = mapper;
+        this.auditLogService = auditLogService;
     }
 
     private User getCurrentUser(UserDetails principal) {
@@ -123,6 +128,35 @@ public class GovernmentController {
 
         return ResponseEntity.ok(
                 mapper.toDepartmentResponse(department));
+    }
+
+    // Update own government department profile
+    @PutMapping("/department")
+    public ResponseEntity<GovernmentDepartmentResponse> updateDepartment(
+            @AuthenticationPrincipal UserDetails principal,
+            @Valid @RequestBody GovernmentDepartmentRequest request) {
+
+        User user = getCurrentUser(principal);
+        GovernmentDepartment department = getCurrentDepartment(user);
+
+        department.setName(request.getName());
+        department.setMinistry(request.getMinistry());
+        department.setLevel(request.getLevel());
+        department.setState(request.getState());
+        department.setContactEmail(request.getContactEmail());
+        department.setContactPhone(request.getContactPhone());
+        department.setDescription(request.getDescription());
+
+        GovernmentDepartment saved = departmentService.save(department);
+
+        auditLogService.log(
+                user,
+                "GOVERNMENT_DEPARTMENT_UPDATED",
+                "GOVERNMENT_DEPARTMENT",
+                saved.getId(),
+                "Updated government department profile: " + saved.getName());
+
+        return ResponseEntity.ok(mapper.toDepartmentResponse(saved));
     }
 
     // Publish a government problem

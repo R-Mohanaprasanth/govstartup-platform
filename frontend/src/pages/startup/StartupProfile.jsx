@@ -22,9 +22,23 @@ const initialForm = {
   description: '',
 }
 
+const mapProfileToForm = (profile) => ({
+  name: profile.name || '',
+  registrationNumber: profile.registrationNumber || '',
+  dpiitNumber: profile.dpiitNumber || '',
+  sector: profile.sector || '',
+  foundedYear: profile.foundedYear?.toString() || '',
+  teamSize: profile.teamSize?.toString() || '',
+  city: profile.city || '',
+  state: profile.state || '',
+  website: profile.website || '',
+  description: profile.description || '',
+})
+
 function StartupProfile() {
   const [profile, setProfile] = useState(null)
   const [form, setForm] = useState(initialForm)
+  const [editing, setEditing] = useState(false)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
@@ -35,6 +49,7 @@ function StartupProfile() {
       try {
         const response = await startupService.getMyProfile()
         setProfile(response.data)
+        setForm(mapProfileToForm(response.data))
       } catch (err) {
         const message = err.response?.data?.message || ''
 
@@ -63,6 +78,20 @@ function StartupProfile() {
     }))
   }
 
+  const handleEdit = () => {
+    setForm(mapProfileToForm(profile))
+    setEditing(true)
+    setError('')
+    setSuccess('')
+  }
+
+  const handleCancel = () => {
+    setForm(mapProfileToForm(profile))
+    setEditing(false)
+    setError('')
+    setSuccess('')
+  }
+
   const handleSubmit = async (event) => {
     event.preventDefault()
     setError('')
@@ -75,12 +104,8 @@ function StartupProfile() {
       registrationNumber: form.registrationNumber.trim(),
       dpiitNumber: form.dpiitNumber.trim() || null,
       sector: form.sector.trim(),
-      foundedYear: form.foundedYear
-        ? Number(form.foundedYear)
-        : null,
-      teamSize: form.teamSize
-        ? Number(form.teamSize)
-        : null,
+      foundedYear: form.foundedYear ? Number(form.foundedYear) : null,
+      teamSize: form.teamSize ? Number(form.teamSize) : null,
       city: form.city.trim() || null,
       state: form.state.trim() || null,
       website: form.website.trim() || null,
@@ -88,13 +113,22 @@ function StartupProfile() {
     }
 
     try {
-      const response = await startupService.createProfile(payload)
+      const response = editing
+        ? await startupService.updateProfile(payload)
+        : await startupService.createProfile(payload)
+
       setProfile(response.data)
-      setSuccess('Startup profile created successfully.')
+      setForm(mapProfileToForm(response.data))
+      setEditing(false)
+      setSuccess(
+        editing
+          ? 'Startup profile updated successfully.'
+          : 'Startup profile created successfully.'
+      )
     } catch (err) {
       setError(
         err.response?.data?.message ||
-        'Unable to create startup profile. Please check your details.'
+        `Unable to ${editing ? 'update' : 'create'} startup profile. Please check your details.`
       )
     } finally {
       setSubmitting(false)
@@ -128,7 +162,7 @@ function StartupProfile() {
         />
       )}
 
-      {profile ? (
+      {profile && !editing ? (
         <Card title="Startup Information" description="Your registered startup details.">
           <div className="grid gap-6 sm:grid-cols-2">
             {[
@@ -149,18 +183,27 @@ function StartupProfile() {
                 </p>
               </div>
             ))}
+
             <div className="sm:col-span-2">
               <p className="text-sm text-gray-500">Description</p>
               <p className="mt-1 whitespace-pre-wrap text-gray-900">
-                {profile.description}
+                {profile.description || 'Not provided'}
               </p>
             </div>
+          </div>
+
+          <div className="mt-6 flex justify-end">
+            <Button onClick={handleEdit}>Edit Profile</Button>
           </div>
         </Card>
       ) : (
         <Card
-          title="Create Startup Profile"
-          description="Enter your organisation details to get started."
+          title={profile ? 'Edit Startup Profile' : 'Create Startup Profile'}
+          description={
+            profile
+              ? 'Update your organisation details. Verification information is managed separately.'
+              : 'Enter your organisation details to get started.'
+          }
         >
           <form onSubmit={handleSubmit} className="space-y-6">
             <div className="grid gap-5 sm:grid-cols-2">
@@ -267,9 +310,20 @@ function StartupProfile() {
               </div>
             </div>
 
-            <div className="flex justify-end">
-              <Button type="submit" loading={submitting}>
-                Create Startup Profile
+            <div className="flex justify-end gap-3">
+              {editing && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={handleCancel}
+                  disabled={submitting}
+                >
+                  Cancel
+                </Button>
+              )}
+
+              <Button type="submit" loading={submitting} disabled={submitting}>
+                {editing ? 'Save Changes' : 'Create Startup Profile'}
               </Button>
             </div>
           </form>

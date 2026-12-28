@@ -10,6 +10,7 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -31,17 +32,18 @@ public class GlobalExceptionHandler {
 
         return ResponseEntity.status(status).body(response);
     }
-    @ExceptionHandler(DuplicateResourceException.class)
-public ResponseEntity<ErrorResponse> handleDuplicateResource(
-        DuplicateResourceException exception,
-        HttpServletRequest request) {
 
-    return buildResponse(
-            HttpStatus.CONFLICT,
-            exception.getMessage(),
-            request
-    );
-}
+    @ExceptionHandler(DuplicateResourceException.class)
+    public ResponseEntity<ErrorResponse> handleDuplicateResource(
+            DuplicateResourceException exception,
+            HttpServletRequest request) {
+
+        return buildResponse(
+                HttpStatus.CONFLICT,
+                exception.getMessage(),
+                request
+        );
+    }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidation(
@@ -58,6 +60,20 @@ public ResponseEntity<ErrorResponse> handleDuplicateResource(
         return buildResponse(HttpStatus.BAD_REQUEST, message, request);
     }
 
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ErrorResponse> handleResponseStatus(
+            ResponseStatusException exception,
+            HttpServletRequest request) {
+
+        HttpStatus status = HttpStatus.valueOf(exception.getStatusCode().value());
+
+        String message = exception.getReason() != null
+                ? exception.getReason()
+                : status.getReasonPhrase();
+
+        return buildResponse(status, message, request);
+    }
+
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<ErrorResponse> handleAuthentication(
             AuthenticationException exception,
@@ -65,7 +81,7 @@ public ResponseEntity<ErrorResponse> handleDuplicateResource(
 
         return buildResponse(
                 HttpStatus.UNAUTHORIZED,
-                "Invalid email or password.",
+                "Authentication failed. Please log in again.",
                 request
         );
     }

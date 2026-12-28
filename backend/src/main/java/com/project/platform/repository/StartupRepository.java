@@ -20,5 +20,11 @@ public interface StartupRepository extends JpaRepository<Startup, UUID> {
 
     List<Startup> findByVerificationStatus(String verificationStatus);
 
+    List<Startup> findByVerificationStatusAndUser_EnabledTrue(String verificationStatus);
+
     long countByVerificationStatus(String verificationStatus);
+
+    boolean existsByRegistrationNumberAndIdNot(String registrationNumber, UUID id);
+
+    boolean existsByDpiitNumberAndIdNot(String dpiitNumber, UUID id);
 }

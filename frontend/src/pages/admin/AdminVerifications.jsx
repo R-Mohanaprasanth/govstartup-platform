@@ -5,6 +5,7 @@ import Card from '../../components/common/Card'
 import Button from '../../components/common/Button'
 import Loading from '../../components/common/Loading'
 import ErrorMessage from '../../components/common/ErrorMessage'
+import SuccessMessage from '../../components/common/SuccessMessage'
 import StatusBadge from '../../components/common/StatusBadge'
 import adminService from '../../services/adminService'
 
@@ -93,7 +94,12 @@ function AdminVerifications() {
         title="Manage Verifications"
         description="Review and manage Government Department and Startup verification requests."
         action={
-          <Button variant="outline" onClick={fetchVerifications}>
+          <Button
+            variant="outline"
+            onClick={fetchVerifications}
+            disabled={loading || updatingId !== null}
+            loading={loading}
+          >
             <RefreshCw size={16} className="mr-2" />
             Refresh
           </Button>
@@ -101,11 +107,7 @@ function AdminVerifications() {
       />
 
       {error && <ErrorMessage message={error} />}
-      {success && (
-        <div className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800">
-          {success}
-        </div>
-      )}
+      <SuccessMessage message={success} onClose={() => setSuccess('')} />
 
       <Card title="Verification Filters">
         <div className="grid gap-4 sm:grid-cols-2">

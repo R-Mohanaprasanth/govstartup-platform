@@ -81,6 +81,8 @@ function StartupDocuments() {
   }
 
   const handleUpload = async (type) => {
+    if (uploadingType) return
+    if (uploadingType) return
     const file = selectedFiles[type]
 
     if (!file) {
@@ -180,6 +182,7 @@ function StartupDocuments() {
             <input
               type="file"
               accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+              disabled={Boolean(uploadingType)}
               onChange={(event) => handleFileChange(item.value, event)}
               className="block w-full text-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-gray-100 file:px-3 file:py-2 file:font-medium hover:file:bg-gray-200"
             />

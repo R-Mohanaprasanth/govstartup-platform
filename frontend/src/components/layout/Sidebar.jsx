@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom'
 import {
   LayoutDashboard,
+  ClipboardList,
   User,
   FileText,
   PlusCircle,
@@ -12,6 +13,7 @@ import {
   GitCompareArrows,
   Handshake,
   ClipboardCheck,
+  Rocket,
 } from 'lucide-react'
 import { useAuth } from '../../context/useAuth'
 
@@ -24,11 +26,13 @@ const navigation = {
     { label: 'Create Problem', path: '/government/problems/new', icon: PlusCircle },
     { label: 'Startup Matching', path: '/government/matching', icon: GitCompareArrows },
     { label: 'Proposals & Reviews', path: '/government/proposals', icon: ClipboardCheck },
+    { label: 'Pilot Projects', path: '/government/pilots', icon: Rocket },
   ],
   STARTUP: [
     { label: 'Dashboard', path: '/startup/dashboard', icon: LayoutDashboard },
     { label: 'Opportunities & Invitations', path: '/startup/opportunities', icon: Handshake },
     { label: 'My Proposals', path: '/startup/proposals', icon: ClipboardCheck },
+    { label: 'My Pilot Projects', path: '/startup/pilots', icon: Rocket },
     { label: 'My Profile', path: '/startup/profile', icon: User },
     { label: 'Products', path: '/startup/products', icon: Package },
     { label: 'Technologies', path: '/startup/technologies', icon: Cpu },
@@ -39,6 +43,10 @@ const navigation = {
     { label: 'Manage Users', path: '/admin/users', icon: Users },
     { label: 'Verifications', path: '/admin/verifications', icon: ShieldCheck },
     { label: 'Document Review', path: '/admin/documents', icon: FileText },
+    { label: 'Government Problems', path: '/admin/problems', icon: FileText },
+    { label: 'Platform Proposals', path: '/admin/proposals', icon: ClipboardCheck },
+    { label: 'Pilot Projects', path: '/admin/pilots', icon: Rocket },
+    { label: 'Audit Logs', path: '/admin/audit-logs', icon: ClipboardList },
   ],
 }
 

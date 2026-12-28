@@ -11,6 +11,18 @@ import com.project.platform.entity.Proposal;
 
 public interface ProposalRepository extends JpaRepository<Proposal, UUID> {
 
+    long countByStatus(String status);
+
+    @Override
+    @EntityGraph(attributePaths = {
+        "invitation",
+        "invitation.matchingResult",
+        "invitation.matchingResult.problem",
+        "invitation.matchingResult.problem.department",
+        "invitation.matchingResult.startup"
+    })
+    List<Proposal> findAll();
+
     @EntityGraph(attributePaths = {
         "invitation",
         "invitation.matchingResult",

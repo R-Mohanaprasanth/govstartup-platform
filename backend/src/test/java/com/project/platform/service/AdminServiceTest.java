@@ -15,6 +15,12 @@ import com.project.platform.entity.Startup;
 import com.project.platform.entity.StartupDocument;
 import com.project.platform.entity.User;
 import com.project.platform.repository.GovernmentDocumentRepository;
+import com.project.platform.repository.GovernmentProblemRepository;
+import com.project.platform.repository.ProposalRepository;
+import com.project.platform.repository.PilotProjectRepository;
+import com.project.platform.repository.PilotMilestoneRepository;
+import com.project.platform.repository.PilotKpiRepository;
+import com.project.platform.repository.PilotKpiMeasurementRepository;
 import com.project.platform.repository.StartupDocumentRepository;
 import com.project.platform.repository.UserRoleRepository;
 
@@ -26,8 +32,16 @@ class AdminServiceTest {
     private StartupService startupService;
     private GovernmentProblemService problemService;
     private GovernmentDocumentRepository governmentDocumentRepository;
+    private GovernmentProblemRepository governmentProblemRepository;
     private StartupDocumentRepository startupDocumentRepository;
     private DocumentStorageService documentStorageService;
+    private ProposalRepository proposalRepository;
+    private PilotProjectRepository pilotProjectRepository;
+    private PilotMilestoneRepository pilotMilestoneRepository;
+    private PilotKpiRepository pilotKpiRepository;
+    private PilotKpiMeasurementRepository pilotKpiMeasurementRepository;
+    private AuditLogService auditLogService;
+    private NotificationService notificationService;
 
     private AdminService adminService;
 
@@ -44,8 +58,16 @@ class AdminServiceTest {
         startupService = mock(StartupService.class);
         problemService = mock(GovernmentProblemService.class);
         governmentDocumentRepository = mock(GovernmentDocumentRepository.class);
+        governmentProblemRepository = mock(GovernmentProblemRepository.class);
         startupDocumentRepository = mock(StartupDocumentRepository.class);
         documentStorageService = mock(DocumentStorageService.class);
+        proposalRepository = mock(ProposalRepository.class);
+        pilotProjectRepository = mock(PilotProjectRepository.class);
+        pilotMilestoneRepository = mock(PilotMilestoneRepository.class);
+        pilotKpiRepository = mock(PilotKpiRepository.class);
+        pilotKpiMeasurementRepository = mock(PilotKpiMeasurementRepository.class);
+        auditLogService = mock(AuditLogService.class);
+        notificationService = mock(NotificationService.class);
 
         adminService = new AdminService(
                 userService,
@@ -55,7 +77,15 @@ class AdminServiceTest {
                 problemService,
                 governmentDocumentRepository,
                 startupDocumentRepository,
-                documentStorageService
+                documentStorageService,
+                governmentProblemRepository,
+                proposalRepository,
+                pilotProjectRepository,
+                pilotMilestoneRepository,
+                pilotKpiRepository,
+                pilotKpiMeasurementRepository,
+                auditLogService,
+                notificationService
         );
 
         admin = new User();

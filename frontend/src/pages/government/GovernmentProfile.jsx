@@ -1,6 +1,6 @@
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Building2, Save } from 'lucide-react'
+import { Building2, Save, Pencil } from 'lucide-react'
 
 import governmentService from '../../services/governmentService'
 import PageHeader from '../../components/common/PageHeader'
@@ -29,6 +29,18 @@ const levelOptions = [
   { value: 'LOCAL', label: 'Local Government' },
 ]
 
+function mapDepartmentToForm(department) {
+  return {
+    name: department.name || '',
+    ministry: department.ministry || '',
+    level: department.level || '',
+    state: department.state || '',
+    contactEmail: department.contactEmail || '',
+    contactPhone: department.contactPhone || '',
+    description: department.description || '',
+  }
+}
+
 function GovernmentProfile() {
   const navigate = useNavigate()
 
@@ -36,6 +48,7 @@ function GovernmentProfile() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [exists, setExists] = useState(false)
+  const [editing, setEditing] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
@@ -48,10 +61,7 @@ function GovernmentProfile() {
 
         if (!isMounted) return
 
-        setForm({
-          ...initialForm,
-          ...response.data,
-        })
+        setForm(mapDepartmentToForm(response.data))
         setExists(true)
       } catch (err) {
         if (!isMounted) return
@@ -86,6 +96,17 @@ function GovernmentProfile() {
       [name]: value,
     }))
   }
+function handleEdit() {
+    setEditing(true)
+    setError('')
+    setSuccess('')
+  }
+
+  function handleCancel() {
+    setEditing(false)
+    setError('')
+    setSuccess('')
+  }
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -93,20 +114,32 @@ function GovernmentProfile() {
     setSuccess('')
     setSaving(true)
 
+    const payload = {
+      name: form.name.trim(),
+      ministry: form.ministry.trim() || null,
+      level: form.level,
+      state: form.state.trim() || null,
+      contactEmail: form.contactEmail.trim(),
+      contactPhone: form.contactPhone.trim() || null,
+      description: form.description.trim() || null,
+    }
+
     try {
-      if (exists) {
-        setError('Profile editing is not supported by the backend yet.')
-        return
+      if (exists && editing) {
+        const response = await governmentService.updateDepartment(payload)
+        setForm(mapDepartmentToForm(response.data))
+        setEditing(false)
+        setSuccess('Department profile updated successfully.')
+      } else {
+        const response = await governmentService.createDepartment(payload)
+        setForm(mapDepartmentToForm(response.data))
+        setExists(true)
+        setSuccess('Department profile created successfully.')
+
+        setTimeout(() => {
+          navigate('/government/dashboard')
+        }, 1200)
       }
-
-      await governmentService.createDepartment(form)
-
-      setExists(true)
-      setSuccess('Department profile created successfully.')
-
-      setTimeout(() => {
-        navigate('/government/dashboard')
-      }, 1200)
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -121,11 +154,13 @@ function GovernmentProfile() {
     return <Loading message="Loading department profile..." fullScreen />
   }
 
+  const fieldsDisabled = exists && !editing
+
   return (
     <div className="mx-auto max-w-4xl">
       <PageHeader
         title="Department Profile"
-        description="Register your government department details."
+        description="Register and manage your government department details."
       />
 
       {error && <ErrorMessage message={error} />}
@@ -141,7 +176,9 @@ function GovernmentProfile() {
               Government Department Information
             </h2>
             <p className="text-sm text-gray-500">
-              Fields marked with * are required.
+              {editing
+                ? 'Update your department information. Verification details are managed separately.'
+                : 'Fields marked with * are required.'}
             </p>
           </div>
         </div>
@@ -155,7 +192,7 @@ function GovernmentProfile() {
             placeholder="Enter department name"
             maxLength={200}
             required
-            disabled={exists}
+            disabled={fieldsDisabled}
           />
 
           <InputField
@@ -165,7 +202,7 @@ function GovernmentProfile() {
             onChange={handleChange}
             placeholder="Enter ministry name"
             maxLength={200}
-            disabled={exists}
+            disabled={fieldsDisabled}
           />
 
           <SelectField
@@ -176,7 +213,7 @@ function GovernmentProfile() {
             options={levelOptions}
             placeholder="Select government level"
             required
-            disabled={exists}
+            disabled={fieldsDisabled}
           />
 
           <InputField
@@ -186,7 +223,7 @@ function GovernmentProfile() {
             onChange={handleChange}
             placeholder="Enter state or union territory"
             maxLength={60}
-            disabled={exists}
+            disabled={fieldsDisabled}
           />
 
           <div className="grid gap-5 sm:grid-cols-2">
@@ -199,7 +236,7 @@ function GovernmentProfile() {
               placeholder="department@example.gov.in"
               maxLength={254}
               required
-              disabled={exists}
+              disabled={fieldsDisabled}
             />
 
             <InputField
@@ -210,7 +247,7 @@ function GovernmentProfile() {
               onChange={handleChange}
               placeholder="Enter contact number"
               maxLength={20}
-              disabled={exists}
+              disabled={fieldsDisabled}
             />
           </div>
 
@@ -221,27 +258,47 @@ function GovernmentProfile() {
             onChange={handleChange}
             placeholder="Describe your department and its responsibilities..."
             rows={5}
-            disabled={exists}
+            disabled={fieldsDisabled}
           />
 
           <div className="flex flex-wrap justify-end gap-3 border-t border-gray-100 pt-5">
-            {exists ? (
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => navigate('/government/dashboard')}
-              >
-                Back to Dashboard
-              </Button>
+            {exists && !editing ? (
+              <>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => navigate('/government/dashboard')}
+                >
+                  Back to Dashboard
+                </Button>
+
+                <button
+                  type="button"
+                  onClick={handleEdit}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-800"
+                >
+                  <Pencil size={17} />
+                  Edit Profile
+                </button>
+              </>
             ) : (
-              <Button
-                type="submit"
-                loading={saving}
-                disabled={saving}
-              >
-                <Save size={17} />
-                Save Department Profile
-              </Button>
+              <>
+                {editing && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={handleCancel}
+                    disabled={saving}
+                  >
+                    Cancel
+                  </Button>
+                )}
+
+                <Button type="submit" loading={saving} disabled={saving}>
+                  <Save size={17} />
+                  {editing ? 'Save Changes' : 'Save Department Profile'}
+                </Button>
+              </>
             )}
           </div>
         </form>

@@ -9,6 +9,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -31,6 +32,7 @@ import com.project.platform.mapper.EntityMapper;
 import com.project.platform.service.StartupDocumentService;
 import com.project.platform.service.StartupProductService;
 import com.project.platform.service.StartupService;
+import com.project.platform.service.AuditLogService;
 import com.project.platform.service.StartupTechnologyService;
 import com.project.platform.service.UserService;
 import com.project.platform.exception.DuplicateResourceException;
@@ -48,6 +50,7 @@ public class StartupController {
     private final StartupTechnologyService technologyService;
     private final StartupDocumentService documentService;
     private final EntityMapper mapper;
+    private final AuditLogService auditLogService;
 
     public StartupController(
             UserService userService,
@@ -55,7 +58,8 @@ public class StartupController {
             StartupProductService productService,
             StartupTechnologyService technologyService,
             StartupDocumentService documentService,
-            EntityMapper mapper) {
+            EntityMapper mapper,
+            AuditLogService auditLogService) {
 
         this.userService = userService;
         this.startupService = startupService;
@@ -63,6 +67,7 @@ public class StartupController {
         this.technologyService = technologyService;
         this.documentService = documentService;
         this.mapper = mapper;
+        this.auditLogService = auditLogService;
     }
 
     private User getCurrentUser(UserDetails principal) {
@@ -119,6 +124,50 @@ public class StartupController {
         Startup startup = getCurrentStartup(user);
 
         return ResponseEntity.ok(mapper.toStartupResponse(startup));
+    }
+
+    // Update own startup profile
+    @PutMapping("/profile")
+    public ResponseEntity<StartupResponse> updateProfile(
+            @AuthenticationPrincipal UserDetails principal,
+            @Valid @RequestBody StartupRequest request) {
+
+        User user = getCurrentUser(principal);
+        Startup startup = getCurrentStartup(user);
+
+        if (startupService.registrationNumberExistsForAnother(
+                request.getRegistrationNumber(), startup.getId())) {
+            throw new DuplicateResourceException(
+                    "Another startup already uses this registration number.");
+        }
+
+        if (startupService.dpiitNumberExistsForAnother(
+                request.getDpiitNumber(), startup.getId())) {
+            throw new DuplicateResourceException(
+                    "Another startup already uses this DPIIT number.");
+        }
+
+        startup.setName(request.getName());
+        startup.setRegistrationNumber(request.getRegistrationNumber());
+        startup.setDpiitNumber(request.getDpiitNumber());
+        startup.setSector(request.getSector());
+        startup.setFoundedYear(request.getFoundedYear());
+        startup.setTeamSize(request.getTeamSize());
+        startup.setCity(request.getCity());
+        startup.setState(request.getState());
+        startup.setWebsite(request.getWebsite());
+        startup.setDescription(request.getDescription());
+
+        Startup saved = startupService.save(startup);
+
+        auditLogService.log(
+                user,
+                "STARTUP_PROFILE_UPDATED",
+                "STARTUP",
+                saved.getId(),
+                "Updated startup profile: " + saved.getName());
+
+        return ResponseEntity.ok(mapper.toStartupResponse(saved));
     }
 
     // Add a product

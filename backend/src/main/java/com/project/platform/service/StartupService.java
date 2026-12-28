@@ -36,6 +36,19 @@ public class StartupService {
         return startupRepository.existsByUserId(userId);
     }
 
+    public boolean registrationNumberExistsForAnother(
+            String registrationNumber, UUID startupId) {
+        return startupRepository.existsByRegistrationNumberAndIdNot(
+                registrationNumber, startupId);
+    }
+
+    public boolean dpiitNumberExistsForAnother(
+            String dpiitNumber, UUID startupId) {
+        return dpiitNumber != null && !dpiitNumber.isBlank()
+                && startupRepository.existsByDpiitNumberAndIdNot(
+                        dpiitNumber, startupId);
+    }
+
     public List<Startup> findAll() {
         return startupRepository.findAll();
     }

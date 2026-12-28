@@ -1,11 +1,19 @@
 package com.project.platform.service;
 
 import java.time.Instant;
+import com.project.platform.repository.GovernmentProblemRepository;
+import com.project.platform.entity.PilotProject;
+import com.project.platform.entity.Proposal;
+import com.project.platform.entity.GovernmentProblem;
+import java.time.LocalDate;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
+import java.util.TreeMap;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -24,6 +32,11 @@ import com.project.platform.entity.User;
 import com.project.platform.repository.UserRoleRepository;
 import com.project.platform.repository.GovernmentDocumentRepository;
 import com.project.platform.repository.StartupDocumentRepository;
+import com.project.platform.repository.ProposalRepository;
+import com.project.platform.repository.PilotProjectRepository;
+import com.project.platform.repository.PilotMilestoneRepository;
+import com.project.platform.repository.PilotKpiRepository;
+import com.project.platform.repository.PilotKpiMeasurementRepository;
 
 @Service
 @Transactional(readOnly = true)
@@ -37,6 +50,14 @@ public class AdminService {
     private final GovernmentDocumentRepository governmentDocumentRepository;
     private final StartupDocumentRepository startupDocumentRepository;
     private final DocumentStorageService documentStorageService;
+    private final GovernmentProblemRepository governmentProblemRepository;
+    private final ProposalRepository proposalRepository;
+    private final PilotProjectRepository pilotProjectRepository;
+    private final PilotMilestoneRepository pilotMilestoneRepository;
+    private final PilotKpiRepository pilotKpiRepository;
+    private final PilotKpiMeasurementRepository pilotKpiMeasurementRepository;
+    private final AuditLogService auditLogService;
+    private final NotificationService notificationService;
 
     public AdminService(
             UserService userService,
@@ -46,7 +67,15 @@ public class AdminService {
             GovernmentProblemService problemService,
             GovernmentDocumentRepository governmentDocumentRepository,
             StartupDocumentRepository startupDocumentRepository,
-            DocumentStorageService documentStorageService) {
+            DocumentStorageService documentStorageService,
+            GovernmentProblemRepository governmentProblemRepository,
+            ProposalRepository proposalRepository,
+            PilotProjectRepository pilotProjectRepository,
+            PilotMilestoneRepository pilotMilestoneRepository,
+            PilotKpiRepository pilotKpiRepository,
+            PilotKpiMeasurementRepository pilotKpiMeasurementRepository,
+            AuditLogService auditLogService,
+            NotificationService notificationService) {
         this.userService = userService;
         this.userRoleRepository = userRoleRepository;
         this.departmentService = departmentService;
@@ -55,6 +84,14 @@ public class AdminService {
         this.governmentDocumentRepository = governmentDocumentRepository;
         this.startupDocumentRepository = startupDocumentRepository;
         this.documentStorageService = documentStorageService;
+        this.governmentProblemRepository = governmentProblemRepository;
+        this.proposalRepository = proposalRepository;
+        this.pilotProjectRepository = pilotProjectRepository;
+        this.pilotMilestoneRepository = pilotMilestoneRepository;
+        this.pilotKpiRepository = pilotKpiRepository;
+        this.pilotKpiMeasurementRepository = pilotKpiMeasurementRepository;
+        this.auditLogService = auditLogService;
+        this.notificationService = notificationService;
     }
 
     public AdminDashboardResponse getDashboardStats() {
@@ -67,13 +104,66 @@ public class AdminService {
                 + startupService.countByVerificationStatus("PENDING");
 
         long totalProblems = problemService.countAll();
+        long totalProposals = proposalRepository.count();
+        long totalPilotProjects = pilotProjectRepository.count();
+
+        Map<String, Long> organizationVerificationStats = new TreeMap<>();
+        for (String status : List.of("VERIFIED", "PENDING", "REJECTED")) {
+            organizationVerificationStats.put(
+                    status,
+                    departmentService.countByVerificationStatus(status)
+                    + startupService.countByVerificationStatus(status));
+        }
+
+        Map<String, Long> problemStatusStats =
+                countStatuses(governmentProblemRepository.findAll(), GovernmentProblem::getStatus);
+
+        Map<String, Long> proposalStatusStats =
+                countStatuses(proposalRepository.findAll(), Proposal::getStatus);
+
+        Map<String, Long> pilotStatusStats =
+                countStatuses(pilotProjectRepository.findAll(), PilotProject::getStatus);
+
+        Map<String, Long> milestoneStatusStats =
+                countStatuses(pilotMilestoneRepository.findAll(),
+                        com.project.platform.entity.PilotMilestone::getStatus);
+
+        Map<String, Long> kpiStats = new TreeMap<>();
+        kpiStats.put("ACTIVE", pilotKpiRepository.countByActive(true));
+        kpiStats.put("INACTIVE", pilotKpiRepository.countByActive(false));
+
+        countStatuses(pilotKpiMeasurementRepository.findAll(),
+                com.project.platform.entity.PilotKpiMeasurement::getStatus)
+                .forEach((status, count) ->
+                        kpiStats.put("MEASUREMENT_" + status, count));
 
         return new AdminDashboardResponse(
                 totalUsers,
                 governmentDepartments,
                 startups,
                 pendingVerifications,
-                totalProblems);
+                totalProblems,
+                totalProposals,
+                totalPilotProjects,
+                organizationVerificationStats,
+                problemStatusStats,
+                proposalStatusStats,
+                pilotStatusStats,
+                milestoneStatusStats,
+                kpiStats);
+    }
+
+    private <T> Map<String, Long> countStatuses(
+            List<T> records,
+            Function<T, String> statusExtractor) {
+        return records.stream()
+                .collect(Collectors.groupingBy(
+                        record -> {
+                            String status = statusExtractor.apply(record);
+                            return status == null ? "UNKNOWN" : status;
+                        },
+                        TreeMap::new,
+                        Collectors.counting()));
     }
 
     public List<AdminUserResponse> getAllUsers() {
@@ -122,6 +212,15 @@ public class AdminService {
         }
 
         user = userService.updateEnabledStatus(userId, enabled);
+
+        auditLogService.log(
+                userService.findByEmail(currentAdminEmail)
+                        .orElseThrow(() -> new IllegalArgumentException("Admin account not found.")),
+                enabled ? "USER_ACTIVATED" : "USER_DEACTIVATED",
+                "USER",
+                user.getId(),
+                (enabled ? "Activated" : "Deactivated")
+                        + " user account: " + user.getEmail());
 
         return new AdminUserResponse(
                 user.getId(),
@@ -265,6 +364,22 @@ public class AdminService {
 
             document = governmentDocumentRepository.save(document);
 
+            auditLogService.log(
+                    admin,
+                    "DOCUMENT_" + normalizedStatus,
+                    "GOVERNMENT_DOCUMENT",
+                    document.getId(),
+                    normalizedStatus + " government document: "
+                            + document.getDocumentType());
+
+            notifyDocumentOwner(
+                    document.getDepartment().getUser(),
+                    normalizedType,
+                    document.getDocumentType(),
+                    normalizedStatus,
+                    remarks,
+                    document.getId());
+
             if ("REJECTED".equals(normalizedStatus) &&
                     List.of(
                             "AUTHORIZATION_LETTER",
@@ -308,6 +423,22 @@ public class AdminService {
 
         document = startupDocumentRepository.save(document);
 
+        auditLogService.log(
+                admin,
+                "DOCUMENT_" + normalizedStatus,
+                "STARTUP_DOCUMENT",
+                document.getId(),
+                normalizedStatus + " startup document: "
+                        + document.getDocumentType());
+
+        notifyDocumentOwner(
+                document.getStartup().getUser(),
+                normalizedType,
+                document.getDocumentType(),
+                normalizedStatus,
+                remarks,
+                document.getId());
+
         if (!"VERIFIED".equals(normalizedStatus) &&
                 List.of(
                         "REGISTRATION_CERTIFICATE",
@@ -341,6 +472,71 @@ public class AdminService {
                 document.getCreatedAt());
     }
 
+    private void notifyOrganizationOwner(
+            User owner,
+            String ownerType,
+            String organizationName,
+            String status,
+            String remarks,
+            UUID organizationId) {
+
+        if (!"VERIFIED".equals(status) && !"REJECTED".equals(status)) {
+            return;
+        }
+
+        String title = "VERIFIED".equals(status)
+                ? "Organization verification approved"
+                : "Organization verification rejected";
+
+        String message = "Your " + ownerType.toLowerCase()
+                + " profile (" + organizationName + ") has been "
+                + ("VERIFIED".equals(status) ? "approved." : "rejected.");
+
+        if ("REJECTED".equals(status) && remarks != null && !remarks.isBlank()) {
+            message += " Admin remarks: " + remarks.trim();
+        }
+
+        notificationService.createNotification(
+                owner.getId(),
+                title,
+                message,
+                "VERIFICATION",
+                ownerType + "_PROFILE",
+                organizationId);
+    }
+    private void notifyDocumentOwner(
+            User owner,
+            String ownerType,
+            String documentType,
+            String status,
+            String remarks,
+            UUID documentId) {
+
+        if (!"VERIFIED".equals(status) && !"REJECTED".equals(status)) {
+            return;
+        }
+
+        String readableDocumentType = documentType.replace("_", " ").toLowerCase();
+
+        String title = "VERIFIED".equals(status)
+                ? "Document approved"
+                : "Document rejected";
+
+        String message = "Your " + readableDocumentType + " has been "
+                + ("VERIFIED".equals(status) ? "approved." : "rejected.");
+
+        if ("REJECTED".equals(status) && remarks != null && !remarks.isBlank()) {
+            message += " Admin remarks: " + remarks.trim();
+        }
+
+        notificationService.createNotification(
+                owner.getId(),
+                title,
+                message,
+                "DOCUMENT",
+                ownerType + "_DOCUMENT",
+                documentId);
+    }
     public AdminStoredFile getDocumentFile(String type, UUID documentId) {
 
         String normalizedType = type == null
@@ -531,6 +727,21 @@ public class AdminService {
 
             department = departmentService.save(department);
 
+            auditLogService.log(
+                    admin,
+                    "ORGANIZATION_" + status,
+                    "GOVERNMENT_DEPARTMENT",
+                    department.getId(),
+                    status + " government department: " + department.getName());
+
+            notifyOrganizationOwner(
+                    department.getUser(),
+                    "GOVERNMENT",
+                    department.getName(),
+                    status,
+                    remarks,
+                    department.getId());
+
             return new AdminVerificationResponse(
                     department.getId(),
                     "GOVERNMENT",
@@ -554,6 +765,21 @@ public class AdminService {
 
         startup = startupService.save(startup);
 
+        auditLogService.log(
+                admin,
+                "ORGANIZATION_" + status,
+                "STARTUP",
+                startup.getId(),
+                status + " startup profile: " + startup.getName());
+
+        notifyOrganizationOwner(
+                startup.getUser(),
+                "STARTUP",
+                startup.getName(),
+                status,
+                remarks,
+                startup.getId());
+
         return new AdminVerificationResponse(
                 startup.getId(),
                 "STARTUP",
@@ -565,4 +791,100 @@ public class AdminService {
                 startup.getVerificationRemarks(),
                 startup.getVerifiedAt());
     }
+
+    // Read-only Admin platform monitoring views
+
+    public List<AdminProblemResponse> getAllProblems() {
+        return governmentProblemRepository.findAll().stream()
+                .map(problem -> new AdminProblemResponse(
+                        problem.getId(),
+                        problem.getTitle(),
+                        problem.getDescription(),
+                        problem.getDomain(),
+                        problem.getBudgetMin(),
+                        problem.getBudgetMax(),
+                        problem.getDeadline(),
+                        problem.getStatus(),
+                        problem.getDepartment() != null
+                                ? problem.getDepartment().getName() : null,
+                        problem.getCreatedAt()))
+                .toList();
+    }
+
+    public List<AdminProposalResponse> getAllProposals() {
+        return proposalRepository.findAll().stream()
+                .map(proposal -> {
+                    var matchingResult = proposal.getInvitation().getMatchingResult();
+                    var problem = matchingResult.getProblem();
+                    var startup = matchingResult.getStartup();
+
+                    return new AdminProposalResponse(
+                            proposal.getId(),
+                            proposal.getTitle(),
+                            problem.getTitle(),
+                            startup.getName(),
+                            proposal.getRequestedBudget(),
+                            proposal.getEstimatedTimelineWeeks(),
+                            proposal.getStatus(),
+                            proposal.getSubmittedAt(),
+                            proposal.getReviewedAt());
+                })
+                .toList();
+    }
+
+    public List<AdminPilotResponse> getAllPilotProjects() {
+        return pilotProjectRepository.findAll().stream()
+                .map(pilot -> {
+                    Proposal proposal = pilot.getProposal();
+                    var matchingResult = proposal.getInvitation().getMatchingResult();
+
+                    return new AdminPilotResponse(
+                            pilot.getId(),
+                            proposal.getTitle(),
+                            matchingResult.getProblem().getTitle(),
+                            matchingResult.getStartup().getName(),
+                            pilot.getApprovedBudget(),
+                            pilot.getStartDate(),
+                            pilot.getExpectedEndDate(),
+                            pilot.getActualEndDate(),
+                            pilot.getStatus(),
+                            pilot.getCreatedAt());
+                })
+                .toList();
+    }
+
+    public record AdminProblemResponse(
+            UUID id,
+            String title,
+            String description,
+            String domain,
+            BigDecimal budgetMin,
+            BigDecimal budgetMax,
+            LocalDate deadline,
+            String status,
+            String departmentName,
+            Instant createdAt) {}
+
+    public record AdminProposalResponse(
+            UUID id,
+            String title,
+            String problemTitle,
+            String startupName,
+            BigDecimal requestedBudget,
+            Integer estimatedTimelineWeeks,
+            String status,
+            Instant submittedAt,
+            Instant reviewedAt) {}
+
+    public record AdminPilotResponse(
+            UUID id,
+            String proposalTitle,
+            String problemTitle,
+            String startupName,
+            BigDecimal approvedBudget,
+            LocalDate startDate,
+            LocalDate expectedEndDate,
+            LocalDate actualEndDate,
+            String status,
+            Instant createdAt) {}
 }

@@ -24,6 +24,8 @@ public class ProposalService {
     private final UserService userService;
     private final StartupService startupService;
     private final GovernmentDepartmentService departmentService;
+    private final AuditLogService auditLogService;
+    private final NotificationService notificationService;
 
     public ProposalService(
             ProposalRepository proposalRepository,
@@ -31,13 +33,17 @@ public class ProposalService {
             StartupInvitationRepository invitationRepository,
             UserService userService,
             StartupService startupService,
-            GovernmentDepartmentService departmentService) {
+            GovernmentDepartmentService departmentService,
+            AuditLogService auditLogService,
+            NotificationService notificationService) {
         this.proposalRepository = proposalRepository;
         this.historyRepository = historyRepository;
         this.invitationRepository = invitationRepository;
         this.userService = userService;
         this.startupService = startupService;
         this.departmentService = departmentService;
+        this.auditLogService = auditLogService;
+        this.notificationService = notificationService;
     }
 
     public ProposalResponse submitProposal(
@@ -114,6 +120,26 @@ public class ProposalService {
                         ? "Proposal submitted by startup."
                         : "Revised proposal resubmitted by startup.");
 
+        auditLogService.log(
+                user,
+                isNewProposal ? "PROPOSAL_SUBMITTED" : "PROPOSAL_RESUBMITTED",
+                "PROPOSAL",
+                saved.getId(),
+                (isNewProposal ? "Submitted" : "Resubmitted")
+                        + " proposal: " + saved.getTitle());
+        User governmentUser = invitation.getMatchingResult()
+                .getProblem().getDepartment().getUser();
+
+        notificationService.createNotification(
+                governmentUser.getId(),
+                isNewProposal ? "New proposal submitted" : "Proposal resubmitted",
+                startup.getName() + " "
+                        + (isNewProposal ? "submitted" : "resubmitted")
+                        + " a proposal: " + saved.getTitle(),
+                "PROPOSAL",
+                "PROPOSAL",
+                saved.getId());
+
         return toResponse(saved);
     }
 
@@ -189,6 +215,28 @@ public class ProposalService {
         recordHistory(
                 saved, reviewer, previousStatus, newStatus,
                 clean(request.comments()));
+
+        auditLogService.log(
+                reviewer,
+                "PROPOSAL_" + newStatus,
+                "PROPOSAL",
+                saved.getId(),
+                "Proposal review decision: " + newStatus
+                        + " for proposal: " + saved.getTitle());
+        User startupUser = saved.getInvitation()
+                .getMatchingResult().getStartup().getUser();
+
+        notificationService.createNotification(
+                startupUser.getId(),
+                "Proposal status updated",
+                "Your proposal '" + saved.getTitle()
+                        + "' has been updated to " + newStatus.replace("_", " ")
+                        + (request.comments() == null || request.comments().isBlank()
+                                ? "."
+                                : ". Government comments: " + request.comments().trim()),
+                "PROPOSAL",
+                "PROPOSAL",
+                saved.getId());
 
         return toResponse(saved);
     }

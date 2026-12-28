@@ -25,19 +25,22 @@ public class RegistrationService {
     private final UserRoleRepository userRoleRepository;
     private final PasswordEncoder passwordEncoder;
     private final EntityMapper entityMapper;
+    private final NotificationService notificationService;
 
     public RegistrationService(
             UserRepository userRepository,
             RoleRepository roleRepository,
             UserRoleRepository userRoleRepository,
             PasswordEncoder passwordEncoder,
-            EntityMapper entityMapper) {
+            EntityMapper entityMapper,
+            NotificationService notificationService) {
 
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.userRoleRepository = userRoleRepository;
         this.passwordEncoder = passwordEncoder;
         this.entityMapper = entityMapper;
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -49,7 +52,7 @@ public class RegistrationService {
 
         if (userRepository.existsByEmail(email)) {
             throw new DuplicateResourceException(
-		"An account with this email already exists.");
+                "An account with this email already exists.");
         }
 
         String roleName = request.getRole()
@@ -77,6 +80,24 @@ public class RegistrationService {
 
         UserRole userRole = new UserRole(savedUser, role);
         userRoleRepository.save(userRole);
+
+        String title = roleName.equals("STARTUP")
+                ? "New startup registration"
+                : "New government officer registration";
+
+        String message = savedUser.getFullName()
+                + " (" + email + ") registered a new "
+                + roleName.toLowerCase(Locale.ROOT) + " account.";
+
+        userRoleRepository.findByRole_NameAndUser_EnabledTrue("ADMIN")
+                .forEach(adminRole -> notificationService.createNotification(
+                        adminRole.getUser().getId(),
+                        title,
+                        message,
+                        "REGISTRATION",
+                        "USER",
+                        savedUser.getId()
+                ));
 
         return entityMapper.toUserResponse(savedUser, roleName);
     }

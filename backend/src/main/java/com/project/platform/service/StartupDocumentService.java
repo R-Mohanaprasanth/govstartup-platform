@@ -12,6 +12,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.project.platform.entity.Startup;
 import com.project.platform.entity.StartupDocument;
 import com.project.platform.repository.StartupDocumentRepository;
+import com.project.platform.repository.UserRoleRepository;
 
 @Service
 @Transactional(readOnly = true)
@@ -32,13 +33,19 @@ public class StartupDocumentService {
 
     private final StartupDocumentRepository documentRepository;
     private final DocumentStorageService storageService;
+    private final UserRoleRepository userRoleRepository;
+    private final NotificationService notificationService;
 
     public StartupDocumentService(
             StartupDocumentRepository documentRepository,
-            DocumentStorageService storageService) {
+            DocumentStorageService storageService,
+            UserRoleRepository userRoleRepository,
+            NotificationService notificationService) {
 
         this.documentRepository = documentRepository;
         this.storageService = storageService;
+        this.userRoleRepository = userRoleRepository;
+        this.notificationService = notificationService;
     }
 
     public List<StartupDocument> findByStartupId(UUID startupId) {
@@ -72,6 +79,8 @@ public class StartupDocumentService {
             );
         }
 
+        boolean isResubmission = existing != null;
+
         DocumentStorageService.StoredDocument stored =
                 storageService.store(file);
 
@@ -95,18 +104,41 @@ public class StartupDocumentService {
         document.setVerifiedAt(null);
         document.setVerifiedBy(null);
 
+        StartupDocument saved;
+
         try {
-            StartupDocument saved = documentRepository.saveAndFlush(document);
+            saved = documentRepository.saveAndFlush(document);
 
             if (previousStorageKey != null) {
                 storageService.delete(previousStorageKey);
             }
 
-            return saved;
-
         } catch (RuntimeException exception) {
             storageService.delete(stored.storageKey());
             throw exception;
         }
+
+        String readableType = normalizedType.replace("_", " ");
+
+        String title = isResubmission
+                ? "Startup document resubmitted"
+                : "New startup document submitted";
+
+        String message = startup.getName()
+                + (isResubmission ? " resubmitted " : " submitted ")
+                + readableType
+                + " for verification.";
+
+        userRoleRepository.findByRole_NameAndUser_EnabledTrue("ADMIN")
+                .forEach(userRole -> notificationService.createNotification(
+                        userRole.getUser().getId(),
+                        title,
+                        message,
+                        "DOCUMENT",
+                        "STARTUP_DOCUMENT",
+                        saved.getId()
+                ));
+
+        return saved;
     }
 }

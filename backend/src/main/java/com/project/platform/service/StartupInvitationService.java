@@ -24,6 +24,7 @@ public class StartupInvitationService {
     private final GovernmentDepartmentService departmentService;
     private final GovernmentProblemService problemService;
     private final StartupService startupService;
+    private final NotificationService notificationService;
 
     public StartupInvitationService(
             StartupInvitationRepository invitationRepository,
@@ -31,13 +32,15 @@ public class StartupInvitationService {
             UserService userService,
             GovernmentDepartmentService departmentService,
             GovernmentProblemService problemService,
-            StartupService startupService) {
+            StartupService startupService,
+            NotificationService notificationService) {
         this.invitationRepository = invitationRepository;
         this.matchingRepository = matchingRepository;
         this.userService = userService;
         this.departmentService = departmentService;
         this.problemService = problemService;
         this.startupService = startupService;
+        this.notificationService = notificationService;
     }
 
     public InvitationResponse invite(
@@ -74,7 +77,18 @@ public class StartupInvitationService {
         invitation.setCreatedAt(now);
         invitation.setUpdatedAt(now);
 
-        return toResponse(invitationRepository.save(invitation));
+        StartupInvitation saved = invitationRepository.save(invitation);
+
+        notificationService.createNotification(
+                result.getStartup().getUser().getId(),
+                "New government invitation",
+                "Your startup has been invited to participate in the government problem: "
+                        + problem.getTitle(),
+                "INVITATION",
+                "INVITATION",
+                saved.getId());
+
+        return toResponse(saved);
     }
 
     @Transactional(readOnly = true)
@@ -123,7 +137,23 @@ public class StartupInvitationService {
         invitation.setRespondedAt(now);
         invitation.setUpdatedAt(now);
 
-        return toResponse(invitationRepository.save(invitation));
+        StartupInvitation saved = invitationRepository.save(invitation);
+
+        User governmentUser = saved.getMatchingResult()
+                .getProblem().getDepartment().getUser();
+
+        notificationService.createNotification(
+                governmentUser.getId(),
+                "Startup invitation response",
+                startup.getName() + " "
+                        + requestedStatus.toLowerCase()
+                        + " your invitation for the government problem: "
+                        + saved.getMatchingResult().getProblem().getTitle(),
+                "INVITATION",
+                "INVITATION",
+                saved.getId());
+
+        return toResponse(saved);
     }
 
     private GovernmentProblem verifyProblemOwnership(UUID problemId, String email) {

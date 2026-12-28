@@ -32,6 +32,12 @@ function StartupTechnologies() {
     event.preventDefault()
     setError('')
     setSuccess('')
+
+    if (!technologyName.trim()) {
+      setError('Enter a valid technology name.')
+      return
+    }
+
     setSubmitting(true)
 
     try {
@@ -98,7 +104,7 @@ function StartupTechnologies() {
             />
           </div>
 
-          <Button type="submit" loading={submitting}>
+          <Button type="submit" loading={submitting} disabled={submitting}>
             Add Technology
           </Button>
         </form>

@@ -49,6 +49,9 @@ function StartupProposalsPage() {
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [proposalSearch, setProposalSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState('ALL')
+  const [sortOrder, setSortOrder] = useState('NEWEST')
 
   const loadData = useCallback(async (showLoader = true) => {
     if (showLoader) setLoading(true)
@@ -90,6 +93,25 @@ function StartupProposalsPage() {
     (proposal) => proposal.status === 'REVISION_REQUESTED'
   )
 
+  const filteredProposals = proposals
+    .filter((proposal) => {
+      const term = proposalSearch.trim().toLowerCase()
+      const matchesSearch =
+        !term ||
+        [proposal.title, proposal.problemTitle]
+          .some((value) => String(value || '').toLowerCase().includes(term))
+      const matchesStatus =
+        statusFilter === 'ALL' ||
+        String(proposal.status || '').toUpperCase() === statusFilter
+      return matchesSearch && matchesStatus
+    })
+    .sort((a, b) => {
+      const dateA = new Date(a.submittedAt || 0).getTime()
+      const dateB = new Date(b.submittedAt || 0).getTime()
+      return sortOrder === 'NEWEST' ? dateB - dateA : dateA - dateB
+    })
+
+
   const handleSubmit = async (event) => {
     event.preventDefault()
     setError('')
@@ -97,6 +119,18 @@ function StartupProposalsPage() {
 
     if (!selectedInvitation) {
       setError('Select an accepted invitation first.')
+      return
+    }
+
+    if (form.requestedBudget !== '' &&
+      (!Number.isFinite(Number(form.requestedBudget)) || Number(form.requestedBudget) < 0)) {
+      setError('Enter a valid non-negative requested budget.')
+      return
+    }
+
+    if (form.estimatedTimelineWeeks !== '' &&
+      (!Number.isInteger(Number(form.estimatedTimelineWeeks)) || Number(form.estimatedTimelineWeeks) < 1)) {
+      setError('Estimated timeline must be a positive whole number of weeks.')
       return
     }
 
@@ -226,27 +260,27 @@ function StartupProposalsPage() {
 
             <div>
               <label className="mb-1 block text-sm font-medium text-gray-700">Executive summary *</label>
-              <textarea name="executiveSummary" value={form.executiveSummary} onChange={updateField} required rows={3} className="w-full rounded-lg border px-3 py-2.5 text-sm" />
+              <textarea name="executiveSummary" value={form.executiveSummary} onChange={updateField} maxLength={5000} required rows={3} className="w-full rounded-lg border px-3 py-2.5 text-sm" />
             </div>
 
             <div>
               <label className="mb-1 block text-sm font-medium text-gray-700">Proposed solution *</label>
-              <textarea name="proposedSolution" value={form.proposedSolution} onChange={updateField} required rows={4} className="w-full rounded-lg border px-3 py-2.5 text-sm" />
+              <textarea name="proposedSolution" value={form.proposedSolution} onChange={updateField} maxLength={10000} required rows={4} className="w-full rounded-lg border px-3 py-2.5 text-sm" />
             </div>
 
             <div>
               <label className="mb-1 block text-sm font-medium text-gray-700">Technical approach</label>
-              <textarea name="technicalApproach" value={form.technicalApproach} onChange={updateField} rows={3} className="w-full rounded-lg border px-3 py-2.5 text-sm" />
+              <textarea name="technicalApproach" value={form.technicalApproach} onChange={updateField} maxLength={10000} rows={3} className="w-full rounded-lg border px-3 py-2.5 text-sm" />
             </div>
 
             <div>
               <label className="mb-1 block text-sm font-medium text-gray-700">Implementation plan</label>
-              <textarea name="implementationPlan" value={form.implementationPlan} onChange={updateField} rows={3} className="w-full rounded-lg border px-3 py-2.5 text-sm" />
+              <textarea name="implementationPlan" value={form.implementationPlan} onChange={updateField} maxLength={10000} rows={3} className="w-full rounded-lg border px-3 py-2.5 text-sm" />
             </div>
 
             <div>
               <label className="mb-1 block text-sm font-medium text-gray-700">Expected outcomes</label>
-              <textarea name="expectedOutcomes" value={form.expectedOutcomes} onChange={updateField} rows={3} className="w-full rounded-lg border px-3 py-2.5 text-sm" />
+              <textarea name="expectedOutcomes" value={form.expectedOutcomes} onChange={updateField} maxLength={5000} rows={3} className="w-full rounded-lg border px-3 py-2.5 text-sm" />
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
@@ -273,11 +307,61 @@ function StartupProposalsPage() {
       </Card>
 
       <Card title="Submitted Proposals" className="mt-6">
+        {proposals.length > 0 && (
+          <div className="mb-5 grid gap-3 rounded-lg border border-gray-200 p-4 sm:grid-cols-3">
+            <input
+              type="search"
+              aria-label="Search submitted proposals"
+              placeholder="Search proposal or problem..."
+              value={proposalSearch}
+              onChange={(event) => setProposalSearch(event.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+            />
+            <select
+              aria-label="Filter proposals by status"
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+            >
+              <option value="ALL">All statuses</option>
+              {['SUBMITTED', 'UNDER_REVIEW', 'REVISION_REQUESTED', 'ACCEPTED', 'REJECTED'].map((status) => (
+                <option key={status} value={status}>{status.replaceAll('_', ' ')}</option>
+              ))}
+            </select>
+            <select
+              aria-label="Sort proposals by submission date"
+              value={sortOrder}
+              onChange={(event) => setSortOrder(event.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+            >
+              <option value="NEWEST">Newest first</option>
+              <option value="OLDEST">Oldest first</option>
+            </select>
+            <p className="text-sm text-gray-500 sm:col-span-3">
+              Showing {filteredProposals.length} of {proposals.length} proposals
+            </p>
+          </div>
+        )}
         {proposals.length === 0 ? (
           <p className="text-sm text-gray-500">You have not submitted any proposals yet.</p>
+        ) : filteredProposals.length === 0 ? (
+          <div className="py-8 text-center">
+            <p className="text-sm text-gray-500">No proposals match your search or filters.</p>
+            <button
+              type="button"
+              onClick={() => {
+                setProposalSearch('')
+                setStatusFilter('ALL')
+                setSortOrder('NEWEST')
+              }}
+              className="mt-3 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            >
+              Clear filters
+            </button>
+          </div>
         ) : (
           <div className="divide-y divide-gray-100">
-            {proposals.map((proposal) => (
+            {filteredProposals.map((proposal) => (
               <div key={proposal.id} className="py-5 first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>

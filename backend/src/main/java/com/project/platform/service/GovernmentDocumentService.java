@@ -12,6 +12,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.project.platform.entity.GovernmentDepartment;
 import com.project.platform.entity.GovernmentDocument;
 import com.project.platform.repository.GovernmentDocumentRepository;
+import com.project.platform.repository.UserRoleRepository;
 
 @Service
 @Transactional(readOnly = true)
@@ -26,13 +27,19 @@ public class GovernmentDocumentService {
 
     private final GovernmentDocumentRepository documentRepository;
     private final DocumentStorageService storageService;
+    private final UserRoleRepository userRoleRepository;
+    private final NotificationService notificationService;
 
     public GovernmentDocumentService(
             GovernmentDocumentRepository documentRepository,
-            DocumentStorageService storageService) {
+            DocumentStorageService storageService,
+            UserRoleRepository userRoleRepository,
+            NotificationService notificationService) {
 
         this.documentRepository = documentRepository;
         this.storageService = storageService;
+        this.userRoleRepository = userRoleRepository;
+        this.notificationService = notificationService;
     }
 
     public List<GovernmentDocument> findByDepartmentId(UUID departmentId) {
@@ -67,6 +74,8 @@ public class GovernmentDocumentService {
             );
         }
 
+        boolean isResubmission = existing != null;
+
         DocumentStorageService.StoredDocument stored =
                 storageService.store(file);
 
@@ -89,19 +98,41 @@ public class GovernmentDocumentService {
         document.setVerifiedAt(null);
         document.setVerifiedBy(null);
 
+        GovernmentDocument saved;
+
         try {
-            GovernmentDocument saved =
-                    documentRepository.saveAndFlush(document);
+            saved = documentRepository.saveAndFlush(document);
 
             if (previousStorageKey != null) {
                 storageService.delete(previousStorageKey);
             }
 
-            return saved;
-
         } catch (RuntimeException exception) {
             storageService.delete(stored.storageKey());
             throw exception;
         }
+
+        String readableType = normalizedType.replace("_", " ").toLowerCase(Locale.ROOT);
+
+        String title = isResubmission
+                ? "Government document resubmitted"
+                : "New government document submitted";
+
+        String message = department.getName()
+                + (isResubmission ? " resubmitted " : " submitted ")
+                + readableType
+                + " for verification.";
+
+        userRoleRepository.findByRole_NameAndUser_EnabledTrue("ADMIN")
+                .forEach(userRole -> notificationService.createNotification(
+                        userRole.getUser().getId(),
+                        title,
+                        message,
+                        "DOCUMENT",
+                        "GOVERNMENT_DOCUMENT",
+                        saved.getId()
+                ));
+
+        return saved;
     }
 }

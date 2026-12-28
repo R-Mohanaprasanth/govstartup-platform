@@ -9,16 +9,23 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.project.platform.entity.GovernmentDepartment;
 import com.project.platform.repository.GovernmentDepartmentRepository;
+import com.project.platform.repository.UserRoleRepository;
 
 @Service
 @Transactional(readOnly = true)
 public class GovernmentDepartmentService {
 
     private final GovernmentDepartmentRepository departmentRepository;
+    private final UserRoleRepository userRoleRepository;
+    private final NotificationService notificationService;
 
     public GovernmentDepartmentService(
-            GovernmentDepartmentRepository departmentRepository) {
+            GovernmentDepartmentRepository departmentRepository,
+            UserRoleRepository userRoleRepository,
+            NotificationService notificationService) {
         this.departmentRepository = departmentRepository;
+        this.userRoleRepository = userRoleRepository;
+        this.notificationService = notificationService;
     }
 
     public Optional<GovernmentDepartment> findById(UUID id) {
@@ -47,6 +54,25 @@ public class GovernmentDepartmentService {
 
     @Transactional
     public GovernmentDepartment save(GovernmentDepartment department) {
-        return departmentRepository.save(department);
+        boolean isNewDepartment = department.getId() == null;
+
+        GovernmentDepartment saved = departmentRepository.save(department);
+
+        if (isNewDepartment) {
+            String message = saved.getName()
+                    + " submitted a new government department profile for verification.";
+
+            userRoleRepository.findByRole_NameAndUser_EnabledTrue("ADMIN")
+                    .forEach(userRole -> notificationService.createNotification(
+                            userRole.getUser().getId(),
+                            "New government department registered",
+                            message,
+                            "REGISTRATION",
+                            "GOVERNMENT_DEPARTMENT",
+                            saved.getId()
+                    ));
+        }
+
+        return saved;
     }
 }

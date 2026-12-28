@@ -308,6 +308,11 @@ function StartupOpportunitiesPage() {
   const [responding, setResponding] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [opportunitySearch, setOpportunitySearch] = useState('')
+  const [eligibilityFilter, setEligibilityFilter] = useState('ALL')
+  const [sortOrder, setSortOrder] = useState('HIGH_TO_LOW')
+  const [invitationSearch, setInvitationSearch] = useState('')
+  const [invitationStatusFilter, setInvitationStatusFilter] = useState('ALL')
 
   const loadData = useCallback(async (showLoader = true) => {
     if (showLoader) setLoading(true)
@@ -340,6 +345,49 @@ function StartupOpportunitiesPage() {
     () => invitations.filter((item) => item.status === 'PENDING').length,
     [invitations]
   )
+
+  const filteredOpportunities = useMemo(() => {
+    const term = opportunitySearch.trim().toLowerCase()
+
+    return opportunities
+      .filter((item) => {
+        const matchesSearch =
+          !term ||
+          [item.problemTitle, item.problemDescription, item.domain]
+            .some((value) => String(value || '').toLowerCase().includes(term))
+
+        const matchesEligibility =
+          eligibilityFilter === 'ALL' ||
+          String(item.eligibilityStatus || '').toUpperCase() === eligibilityFilter
+
+        return matchesSearch && matchesEligibility
+      })
+      .sort((a, b) => {
+        const scoreA = Number(a.overallScore ?? -1)
+        const scoreB = Number(b.overallScore ?? -1)
+
+        return sortOrder === 'HIGH_TO_LOW'
+          ? scoreB - scoreA
+          : scoreA - scoreB
+      })
+  }, [opportunities, opportunitySearch, eligibilityFilter, sortOrder])
+
+  const filteredInvitations = useMemo(() => {
+    const term = invitationSearch.trim().toLowerCase()
+
+    return invitations.filter((item) => {
+      const matchesSearch =
+        !term ||
+        [item.problemTitle, item.message]
+          .some((value) => String(value || '').toLowerCase().includes(term))
+
+      const matchesStatus =
+        invitationStatusFilter === 'ALL' ||
+        String(item.status || '').toUpperCase() === invitationStatusFilter
+
+      return matchesSearch && matchesStatus
+    })
+  }, [invitations, invitationSearch, invitationStatusFilter])
 
   const handleRespond = async (invitationId, status) => {
     setResponding(true)
@@ -440,33 +488,93 @@ function StartupOpportunitiesPage() {
       </div>
 
       {activeTab === 'opportunities' ? (
-        opportunities.length === 0 ? (
+        <div className="mb-5 grid gap-3 rounded-xl border border-gray-200 bg-white p-4 sm:grid-cols-3">
+          <input
+            type="search"
+            value={opportunitySearch}
+            onChange={(event) => setOpportunitySearch(event.target.value)}
+            placeholder="Search opportunities..."
+            aria-label="Search opportunities"
+            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+          />
+          <select
+            value={eligibilityFilter}
+            onChange={(event) => setEligibilityFilter(event.target.value)}
+            aria-label="Filter opportunities by eligibility"
+            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+          >
+            <option value="ALL">All eligibility statuses</option>
+            <option value="ELIGIBLE">Eligible</option>
+            <option value="INELIGIBLE">Ineligible</option>
+          </select>
+          <select
+            value={sortOrder}
+            onChange={(event) => setSortOrder(event.target.value)}
+            aria-label="Sort opportunities by match score"
+            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+          >
+            <option value="HIGH_TO_LOW">Highest match score first</option>
+            <option value="LOW_TO_HIGH">Lowest match score first</option>
+          </select>
+          <p className="text-xs text-gray-500 sm:col-span-3">
+            Showing {filteredOpportunities.length} of {opportunities.length} opportunities
+          </p>
+        </div>
+      ) : (
+        <div className="mb-5 grid gap-3 rounded-xl border border-gray-200 bg-white p-4 sm:grid-cols-2">
+          <input
+            type="search"
+            value={invitationSearch}
+            onChange={(event) => setInvitationSearch(event.target.value)}
+            placeholder="Search invitations..."
+            aria-label="Search invitations"
+            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+          />
+          <select
+            value={invitationStatusFilter}
+            onChange={(event) => setInvitationStatusFilter(event.target.value)}
+            aria-label="Filter invitations by status"
+            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+          >
+            <option value="ALL">All invitation statuses</option>
+            <option value="PENDING">Pending</option>
+            <option value="ACCEPTED">Accepted</option>
+            <option value="DECLINED">Declined</option>
+          </select>
+          <p className="text-xs text-gray-500 sm:col-span-2">
+            Showing {filteredInvitations.length} of {invitations.length} invitations
+          </p>
+        </div>
+      )}
+
+      {activeTab === 'opportunities' ? (
+        filteredOpportunities.length === 0 ? (
           <Card>
             <div className="py-8 text-center">
               <BriefcaseBusiness className="mx-auto text-gray-300" size={36} />
-              <h2 className="mt-3 font-semibold text-gray-900">No matched opportunities yet</h2>
+              <h2 className="mt-3 font-semibold text-gray-900">{opportunities.length === 0 ? 'No matched opportunities yet' : 'No opportunities match your filters'}</h2>
               <p className="mt-1 text-sm text-gray-500">
-                Opportunities will appear after Government problems are evaluated through the matching process.
+                {opportunities.length === 0 ? 'Opportunities will appear after Government problems are evaluated through the matching process.' : 'Try changing your search or eligibility filter.'}
               </p>
             </div>
           </Card>
         ) : (
-          opportunities.map((item) => (
+          filteredOpportunities.map((item) => (
             <OpportunityCard key={item.matchingResultId} opportunity={item} />
           ))
         )
-      ) : invitations.length === 0 ? (
+      ) : filteredInvitations.length === 0 ? (
         <Card>
           <div className="py-8 text-center">
             <Send className="mx-auto text-gray-300" size={36} />
-            <h2 className="mt-3 font-semibold text-gray-900">No invitations received</h2>
+            <h2 className="mt-3 font-semibold text-gray-900">{invitations.length === 0 ? 'No invitations received' : 'No invitations match your filters'}</h2>
             <p className="mt-1 text-sm text-gray-500">
-              Government invitations will appear here when a department invites your startup.
+              {invitations.length === 0 ? 'Government invitations will appear here when a department invites your startup.' : 'Try changing your search or invitation status filter.'}
             </p>
           </div>
         </Card>
       ) : (
-        invitations.map((item) => (
+        filteredInvitations.map((item) => (
           <InvitationCard
             key={item.invitationId}
             invitation={item}

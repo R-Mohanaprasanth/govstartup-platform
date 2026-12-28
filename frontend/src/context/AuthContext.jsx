@@ -1,15 +1,12 @@
-﻿import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AuthContext } from './authContextDefinition'
 import api from '../services/api'
-
 
 function getStoredUser() {
   const token = localStorage.getItem('authToken')
   const storedUser = localStorage.getItem('authUser')
 
-  if (!token || !storedUser) {
-    return null
-  }
+  if (!token || !storedUser) return null
 
   try {
     return JSON.parse(storedUser)
@@ -22,9 +19,30 @@ function getStoredUser() {
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(getStoredUser)
-  const [token, setToken] = useState(
-    () => localStorage.getItem('authToken')
-  )
+  const [token, setToken] = useState(() => localStorage.getItem('authToken'))
+
+  useEffect(() => {
+    const handleSessionExpired = () => {
+      localStorage.removeItem('authToken')
+      localStorage.removeItem('authUser')
+      setToken(null)
+      setUser(null)
+    }
+
+    const handleTokenRefreshed = (event) => {
+      if (event.detail) {
+        setToken(event.detail)
+      }
+    }
+
+    window.addEventListener('auth:session-expired', handleSessionExpired)
+    window.addEventListener('auth:token-refreshed', handleTokenRefreshed)
+
+    return () => {
+      window.removeEventListener('auth:session-expired', handleSessionExpired)
+      window.removeEventListener('auth:token-refreshed', handleTokenRefreshed)
+    }
+  }, [])
 
   const login = async (credentials) => {
     const response = await api.post('/auth/login', credentials)
@@ -50,11 +68,25 @@ export function AuthProvider({ children }) {
     return authUser
   }
 
-  const logout = () => {
-    localStorage.removeItem('authToken')
-    localStorage.removeItem('authUser')
-    setToken(null)
-    setUser(null)
+  const logout = async () => {
+    try {
+      await api.post(
+        '/auth/logout',
+        {},
+        {
+          headers: {
+            'X-Refresh-Request': 'true',
+          },
+        }
+      )
+    } catch {
+      // Always clear local authentication, even if the server is unavailable.
+    } finally {
+      localStorage.removeItem('authToken')
+      localStorage.removeItem('authUser')
+      setToken(null)
+      setUser(null)
+    }
   }
 
   const value = {

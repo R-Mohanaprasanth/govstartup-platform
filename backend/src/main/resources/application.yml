@@ -2,6 +2,8 @@ app:
   jwt:
     secret: ${JWT_SECRET}
     expiration: 86400000
+    refresh-expiration: 604800000
+    refresh-cookie-secure: ${APP_REFRESH_COOKIE_SECURE:false}
   documents:
     storage-dir: ${user.home}/innovation-platform-private-documents
 
@@ -29,7 +31,7 @@ spring:
 
   ai:
     ollama:
-      base-url: http://localhost:11434
+      base-url: http://127.0.0.1:11434
       chat:
         options:
           model: qwen2.5:3b

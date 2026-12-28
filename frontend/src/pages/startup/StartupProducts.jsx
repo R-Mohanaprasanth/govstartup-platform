@@ -38,14 +38,7 @@ function StartupProducts() {
   }
 
   useEffect(() => {
-    startupService.getProducts()
-      .then((response) => setProducts(response.data))
-      .catch((err) => {
-        setError(
-          err.response?.data?.message || 'Unable to load startup products.'
-        )
-      })
-      .finally(() => setLoading(false))
+    loadProducts()
   }, [])
 
   const handleChange = (event) => {
@@ -61,6 +54,12 @@ function StartupProducts() {
     event.preventDefault()
     setError('')
     setSuccess('')
+
+    if (!form.name.trim() || !form.description.trim()) {
+      setError('Product name and description cannot be empty.')
+      return
+    }
+
     setSubmitting(true)
 
     try {
@@ -157,7 +156,7 @@ function StartupProducts() {
           />
 
           <div className="flex justify-end">
-            <Button type="submit" loading={submitting}>
+            <Button type="submit" loading={submitting} disabled={submitting}>
               Add Product
             </Button>
           </div>
